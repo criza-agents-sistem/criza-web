@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>BACTAR-P para fosas de purín | CRIZA</title>
+<meta name="description" content="BACTAR-P en fosas de purín: cómo actúa, resultados en granjas y un ensayo con testigo en su granja.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Maven+Pro:wght@500;600;700&display=swap">
+<style>
+  body { margin: 0; background: #F8F8F8; }
+  .mbp {
+    --verde: #1F9E63;
+    --verde-claro: #2BBB8B;
+    --verde-oscuro: #0E3B2C;
+    --verde-tinte: #E8F5EE;
+    --texto: #5B6878;
+    --tinta: #1E2A38;
+    --fondo: #F8F8F8;
+    --blanco: #FFFFFF;
+    --borde: #E2E7EC;
+    font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--texto);
+    background: var(--fondo);
+  }
+  .mbp *, .mbp *::before, .mbp *::after { box-sizing: border-box; }
+  .mbp h1, .mbp h2, .mbp h3 {
+    font-family: "Maven Pro", system-ui, sans-serif;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .mbp h2 { color: var(--verde); font-size: clamp(26px, 4vw, 32px); }
+  .mbp h3 { color: var(--tinta); font-size: 19px; }
+  .mbp p { margin: 0; }
+  .mbp a { color: var(--verde); }
+  .mbp .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .mbp .seccion { padding-block: 64px; }
+  .mbp .seccion.blanca { background: var(--blanco); }
+  .mbp .encabezado-seccion { display: grid; gap: 12px; max-width: 680px; margin-bottom: 32px; }
+  .mbp .etiqueta {
+    font-family: "Maven Pro", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--verde-claro);
+  }
+  .mbp .boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: 2px solid var(--verde-claro);
+    background: var(--verde-claro);
+    color: var(--blanco);
+    font-family: "Maven Pro", sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .3s ease;
+  }
+  .mbp .boton:hover { background: var(--verde); border-color: var(--verde); transform: translateY(-6px); }
+  .mbp .boton.secundario { background: transparent; color: var(--blanco); border-color: rgba(255,255,255,.6); }
+  .mbp .boton.secundario:hover { background: rgba(255,255,255,.12); border-color: var(--blanco); }
+
+  /* Encabezado */
+  .mbp .hero {
+    position: relative;
+    background: var(--verde-oscuro);
+    color: #DDEFE6;
+    padding-block: 104px 144px;
+    overflow: hidden;
+  }
+  .mbp .hero-foto {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    transform-origin: 60% 40%;
+    animation: mbp-acercar 24s ease-in-out infinite alternate;
+  }
+  .mbp .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(90deg, rgba(14,59,44,.95) 0%, rgba(14,59,44,.86) 45%, rgba(14,59,44,.5) 100%);
+  }
+  .mbp .hero .wrap { position: relative; z-index: 2; display: grid; gap: 20px; }
+  .mbp .hero .etiqueta { color: #9FE3C3; }
+  .mbp .hero h1 { color: var(--blanco); font-size: clamp(34px, 6vw, 52px); max-width: 760px; }
+  .mbp .hero p { font-size: clamp(17px, 2.2vw, 20px); max-width: 640px; }
+  .mbp .hero .acciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+  .mbp .hero-curva { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 64px; display: block; z-index: 2; }
+  @keyframes mbp-acercar { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+  /* Fotos */
+  .mbp .foto {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    aspect-ratio: 3 / 4;
+    max-width: 100%;
+    background: var(--verde-tinte);
+  }
+  .mbp .foto.apaisada { aspect-ratio: 4 / 3; }
+  .mbp .foto img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; transition: transform .6s ease; }
+  .mbp .foto:hover img { transform: scale(1.06); }
+  .mbp .foto figcaption {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(14,59,44,.82);
+    color: var(--blanco);
+    font-size: 13px;
+  }
+  .mbp .columna { display: grid; gap: 24px; min-width: 0; }
+
+  /* Grillas y listas */
+  .mbp .grilla-2 { display: grid; gap: 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+  .mbp .grilla-3 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .mbp .texto-largo { display: grid; gap: 16px; max-width: 640px; min-width: 0; }
+  .mbp .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .mbp .lista li {
+    position: relative;
+    padding: 16px 16px 16px 48px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    color: var(--tinta);
+  }
+  .mbp .seccion.blanca .lista li { background: var(--fondo); }
+  .mbp .lista li::before {
+    content: "";
+    position: absolute;
+    left: 18px;
+    top: 22px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--verde-tinte);
+    border: 3px solid var(--verde-claro);
+  }
+  .mbp .lista strong { color: var(--tinta); }
+
+  .mbp .sellos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .mbp .sello {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--verde-tinte);
+    color: var(--verde);
+    font-family: "Maven Pro", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* Dato destacado */
+  .mbp .dato {
+    display: grid;
+    gap: 8px;
+    align-self: start;
+    padding: 24px;
+    border-radius: 12px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    color: var(--tinta);
+  }
+  .mbp .seccion.blanca .dato { background: var(--fondo); }
+  .mbp .dato .cifra { font-family: "Maven Pro", sans-serif; font-size: 36px; font-weight: 700; color: var(--verde); line-height: 1; }
+  .mbp .dato .que { font-family: "Maven Pro", sans-serif; font-size: 16px; font-weight: 600; color: var(--tinta); }
+
+  /* Tarjetas */
+  .mbp .tarjeta {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 24px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    color: var(--texto);
+    transition: transform .3s ease, box-shadow .3s ease;
+  }
+  .mbp .seccion.blanca .tarjeta { background: var(--fondo); }
+  .mbp .tarjeta:hover { transform: translateY(-8px); box-shadow: 0 14px 28px rgba(14,59,44,.10); }
+  .mbp .tarjeta .cifra { font-family: "Maven Pro", sans-serif; font-size: 32px; font-weight: 700; color: var(--verde); line-height: 1; }
+  .mbp .tarjeta.destacada { border-top: 4px solid var(--verde-claro); }
+
+  /* Tablas */
+  .mbp .tabla-caja { overflow-x: auto; border: 1px solid var(--borde); border-radius: 12px; background: var(--blanco); }
+  .mbp table { width: 100%; border-collapse: collapse; font-size: 15px; color: var(--tinta); }
+  .mbp th, .mbp td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  .mbp thead th { background: var(--verde-oscuro); color: var(--blanco); font-family: "Maven Pro", sans-serif; font-weight: 600; white-space: nowrap; }
+  .mbp tbody tr:last-child th, .mbp tbody tr:last-child td { border-bottom: 0; }
+  .mbp tbody th { font-weight: 600; }
+  .mbp td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mbp td.cambio { font-family: "Maven Pro", sans-serif; font-weight: 600; color: var(--verde); white-space: nowrap; }
+  .mbp tr.fila-clave { background: var(--verde-tinte); }
+  .mbp .fuente { font-size: 13px; margin-top: 8px; }
+  .mbp .comparativo thead th:nth-child(3), .mbp .comparativo thead th:nth-child(4) { background: var(--verde); }
+
+  /* Pasos */
+  .mbp .pasos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    counter-reset: paso;
+  }
+  .mbp .pasos li {
+    counter-increment: paso;
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 24px;
+    background: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    color: var(--texto);
+    transition: transform .3s ease, box-shadow .3s ease;
+  }
+  .mbp .seccion.blanca .pasos li { background: var(--fondo); }
+  .mbp .pasos li:hover { transform: translateY(-8px); box-shadow: 0 14px 28px rgba(14,59,44,.10); }
+  .mbp .pasos li::before {
+    content: counter(paso);
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--verde-claro);
+    color: var(--blanco);
+    font-family: "Maven Pro", sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  /* Propuesta */
+  .mbp .propuesta { background: var(--verde-oscuro); color: #CFE9DC; }
+  .mbp .propuesta h2 { color: var(--blanco); }
+  .mbp .propuesta .etiqueta { color: #9FE3C3; }
+  .mbp .propuesta .lista li { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.16); color: #DDEFE6; }
+  .mbp .propuesta .lista strong { color: var(--blanco); }
+  .mbp .propuesta .lista li::before { background: transparent; border-color: #9FE3C3; }
+  .mbp .propuesta .tabla-caja { border-color: transparent; }
+  .mbp .propuesta thead th { background: var(--verde); }
+
+  /* Contacto */
+  .mbp .contacto { background: var(--blanco); }
+  .mbp .personas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  .mbp .persona { display: grid; gap: 4px; padding: 24px; border-radius: 12px; background: var(--fondo); border: 1px solid var(--borde); }
+  .mbp .persona strong { font-family: "Maven Pro", sans-serif; font-size: 18px; color: var(--tinta); }
+  .mbp .persona a { font-size: 17px; font-variant-numeric: tabular-nums; text-decoration: none; }
+
+  .mbp .pie { padding-block: 40px; border-top: 1px solid var(--borde); background: var(--blanco); }
+  .mbp .pie-marcas { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px 72px; }
+  .mbp .pie-marca { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .mbp .pie-rol { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texto); }
+  .mbp .pie-marca img { display: block; width: auto; max-width: 100%; }
+  .mbp .pie-marca .logo-microbigs { height: 44px; }
+  .mbp .pie-marca .logo-criza { height: 34px; margin-top: 5px; }
+  .mbp .pie-lugar { font-size: 13px; color: var(--texto); }
+
+  /* Movimiento al entrar en pantalla, como en la landing de la calculadora */
+  .mbp.mbp-anim [data-anim] { opacity: 0; }
+  .mbp.mbp-anim [data-anim].mbp-visible {
+    animation-duration: 1s;
+    animation-fill-mode: both;
+    animation-timing-function: cubic-bezier(.2, .7, .3, 1);
+  }
+  .mbp [data-anim="fadeInUp"].mbp-visible { animation-name: mbp-fadeInUp; }
+  .mbp [data-anim="fadeInDown"].mbp-visible { animation-name: mbp-fadeInDown; }
+  .mbp [data-anim="fadeInLeft"].mbp-visible { animation-name: mbp-fadeInLeft; }
+  .mbp [data-anim="fadeInRight"].mbp-visible { animation-name: mbp-fadeInRight; }
+  .mbp [data-anim="zoomIn"].mbp-visible { animation-name: mbp-zoomIn; }
+  @keyframes mbp-fadeInUp { from { opacity: 0; transform: translate3d(0, 40px, 0); } to { opacity: 1; transform: none; } }
+  @keyframes mbp-fadeInDown { from { opacity: 0; transform: translate3d(0, -30px, 0); } to { opacity: 1; transform: none; } }
+  @keyframes mbp-fadeInLeft { from { opacity: 0; transform: translate3d(-48px, 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes mbp-fadeInRight { from { opacity: 0; transform: translate3d(48px, 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes mbp-zoomIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mbp .hero-foto { animation: none; }
+    .mbp.mbp-anim [data-anim] { opacity: 1; animation: none; }
+    .mbp .boton:hover, .mbp .pasos li:hover, .mbp .tarjeta:hover { transform: none; }
+    .mbp .foto:hover img { transform: none; }
+  }
+
+  @media (max-width: 600px) {
+    .mbp .seccion { padding-block: 48px; }
+    .mbp .hero { padding-block: 72px 104px; }
+    .mbp .hero::before { background: rgba(14,59,44,.86); }
+    .mbp .hero .acciones .boton { width: 100%; }
+    .mbp .foto { aspect-ratio: 4 / 3; }
+    .mbp table { font-size: 14px; }
+    .mbp th, .mbp td { padding: 10px 10px; }
+    .mbp thead th { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="mbp">
+
+  <!-- 1. Encabezado y quiénes somos -->
+  <header class="hero">
+    <img class="hero-foto" src="img/huaira-pasillo-engorde.jpg" alt="" width="1800" height="1350">
+    <div class="wrap">
+      <span class="etiqueta" data-anim="fadeInDown">Porcinos</span>
+      <h1 data-anim="fadeInUp" data-delay="150">BACTAR-P para fosas de purín</h1>
+      <p data-anim="fadeInUp" data-delay="300">CRIZA es un equipo que lleva soluciones de la ciencia a la producción. Trabajamos junto a MicroBigs, una empresa biotecnológica de Río Tercero, Córdoba, que desarrolla y produce BACTAR-P en su propio laboratorio. Nos interesan dos cosas: que la granja produzca más y que el purín deje de ser un residuo para convertirse en un recurso.</p>
+      <div class="acciones" data-anim="fadeInUp" data-delay="450">
+        <a class="boton" href="#ensayo">Ver la propuesta de ensayo</a>
+        <a class="boton secundario" href="#resultados">Resultados en granjas</a>
+      </div>
+    </div>
+    <svg class="hero-curva" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 64 C 360 0 1080 0 1440 64 Z" fill="#F8F8F8"/></svg>
+  </header>
+
+  <!-- 2. La fosa es un proceso biológico -->
+  <section class="seccion">
+    <div class="wrap grilla-2">
+      <div class="columna">
+        <div class="texto-largo" data-anim="fadeInLeft">
+          <span class="etiqueta">La fosa</span>
+          <h2>La fosa es un proceso biológico</h2>
+          <p>El purín es una mezcla de heces, orina, restos de alimento y agua de lavado. En la fosa, la materia orgánica se descompone de a poco y casi sin oxígeno. Los sólidos flotan y forman costra, o se van al fondo y forman barro.</p>
+          <p>En ese proceso se liberan gases. El amoníaco sale sobre todo de la urea de la orina; el sulfuro de hidrógeno, de la descomposición sin oxígeno. Cómo avanza ese proceso define cuatro cosas que impactan en la granja:</p>
+        </div>
+        <ul class="lista" data-anim="fadeInUp" data-delay="200">
+          <li>El ambiente del galpón que respiran los animales y el personal, que influye en la salud y en el crecimiento de los animales: con menos amoníaco, los cerdos ganan más peso por día.</li>
+          <li>El trabajo de vaciado y el estado de bombas y cañerías.</li>
+          <li>El valor del purín como fertilizante.</li>
+          <li>La relación con el entorno de la granja.</li>
+        </ul>
+      </div>
+      <figure class="foto" data-anim="fadeInRight" data-delay="300">
+        <img src="img/huaira-fosa-slats.jpg" alt="Canal de purín bajo los slats en un galpón de engorde, con sólidos acumulados" width="900" height="1200" loading="lazy">
+        <figcaption>Fosa bajo slats, El Huaira</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 3. Qué es BACTAR-P y cómo actúa -->
+  <section class="seccion blanca">
+    <div class="wrap grilla-2">
+      <div class="texto-largo" data-anim="fadeInLeft">
+        <span class="etiqueta">El producto</span>
+        <h2>BACTAR-P: qué es y cómo actúa</h2>
+        <p>BACTAR-P es un aditivo biológico líquido con bacterias del género <em>Bacillus</em> y enzimas, formulado para efluentes porcinos. Se aplica directo en la fosa, sin cambiar las instalaciones.</p>
+        <p>Las enzimas cortan la materia orgánica del purín en partes más pequeñas, y las bacterias las consumen y las degradan. Así quedan menos sólidos para formar costra y barro, y el purín se mantiene más líquido.</p>
+        <ul class="lista">
+          <li><strong><em>Bacillus</em> formadores de esporas:</strong> resisten mejor el almacenamiento y las condiciones de la fosa que las bacterias que no esporulan.</li>
+          <li><strong>Seguro:</strong> bacterias no patógenas; el producto no es tóxico, no es corrosivo y es biodegradable.</li>
+        </ul>
+        <div class="sellos" aria-label="Características del producto">
+          <span class="sello">Líquido, listo para usar</span>
+          <span class="sello">No patógeno</span>
+          <span class="sello">No tóxico</span>
+          <span class="sello">No corrosivo</span>
+          <span class="sello">Biodegradable</span>
+        </div>
+      </div>
+      <figure class="foto" data-anim="fadeInRight" data-delay="200" style="aspect-ratio:4/5;max-width:420px;justify-self:center">
+        <img src="img/bactar-p-producto.jpg" alt="Bidón de BACTAR-P en el laboratorio de MicroBigs" width="960" height="1200" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <!-- 4. Resultados: El Huaira -->
+  <section class="seccion" id="resultados">
+    <div class="wrap">
+      <div class="encabezado-seccion" data-anim="fadeInUp">
+        <span class="etiqueta">Resultados en granjas</span>
+        <h2>Granja El Huaira, Sinsacate (Córdoba), 2026</h2>
+        <p>Se trataron fosas de engorde y de recría. En una fosa de engorde se analizó el purín en CEPROCOR antes y cinco semanas después de aplicar BACTAR-P.</p>
+      </div>
+      <div class="grilla-2">
+        <div class="columna">
+          <div class="tabla-caja" data-anim="fadeInLeft">
+            <table>
+              <thead>
+                <tr><th scope="col">Parámetro (mg/L)</th><th scope="col">Antes</th><th scope="col">Después</th><th scope="col">Cambio</th></tr>
+              </thead>
+              <tbody>
+                <tr class="fila-clave"><th scope="row">Sólidos en suspensión</th><td class="num">19.000</td><td class="num">7.000</td><td class="cambio">−63 %</td></tr>
+                <tr class="fila-clave"><th scope="row">Sólidos totales</th><td class="num">44.000</td><td class="num">23.000</td><td class="cambio">−48 %</td></tr>
+                <tr><th scope="row">DQO</th><td class="num">66.000</td><td class="num">54.000</td><td class="cambio">−18 %</td></tr>
+                <tr><th scope="row">Nitrógeno total</th><td class="num">4.300</td><td class="num">4.400</td><td class="cambio">se mantiene</td></tr>
+                <tr><th scope="row">Nitrógeno orgánico</th><td class="num">1.700</td><td class="num">700</td><td class="cambio">pasó a amonio</td></tr>
+                <tr><th scope="row">Amonio (N-NH<sub>4</sub>)</th><td class="num">2.600</td><td class="num">3.700</td><td class="cambio">+42 %</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="fuente">Fuente: CEPROCOR, informes PAG-11138 y PAG-11292.</p>
+          <p data-anim="fadeInUp">El purín tiene menos de la mitad de sólidos, que son los que forman costra y barro. El nitrógeno no se perdió: pasó de la forma orgánica al amonio, que es la que el cultivo aprovecha.</p>
+        </div>
+        <div class="columna">
+          <div class="dato" data-anim="zoomIn" data-delay="200">
+            <span class="cifra"><span data-contar="63">63</span> % menos</span>
+            <span class="que">sólidos en suspensión en el purín</span>
+            <p>Cinco semanas después de la primera aplicación, en una fosa de engorde.</p>
+          </div>
+          <figure class="foto apaisada" data-anim="fadeInRight" data-delay="300">
+            <img src="img/huaira-engorde.jpg" alt="Cerdos de engorde sobre piso de slats en la granja El Huaira" width="1200" height="900" loading="lazy">
+            <figcaption>Engorde, El Huaira</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="grilla-2" style="margin-top:48px;align-items:center">
+        <figure class="foto" data-anim="fadeInLeft" style="max-width:420px">
+          <img src="img/huaira-recria.jpg" alt="Lechones en recría sobre piso de rejilla en la granja El Huaira" width="900" height="1200" loading="lazy" style="object-position:center 40%">
+          <figcaption>Recría, El Huaira</figcaption>
+        </figure>
+        <div class="texto-largo" data-anim="fadeInRight" data-delay="200">
+          <h3>Lo que observó el personal de la granja</h3>
+          <ul class="lista">
+            <li><strong>Engorde:</strong> menos olor en las fosas tratadas, y se vaciaron por completo, cuando normalmente se vacían hasta la mitad.</li>
+            <li><strong>Recría:</strong> era la fosa en peores condiciones y el cambio se vio más tarde. Al vaciarla, el efluente salió claro y la descarga llevó un rato, cuando habitualmente lleva toda la jornada.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Ensayo comparativo de Río Tercero -->
+  <section class="seccion blanca">
+    <div class="wrap">
+      <div class="encabezado-seccion" data-anim="fadeInUp">
+        <span class="etiqueta">Comparativo</span>
+        <h2>Ensayo comparativo de MicroBigs en Río Tercero (Córdoba)</h2>
+        <p>En un galpón de engorde con fosas bajo slats se compararon tres módulos de 90 a 100 cerdos: uno tratado con otro producto biológico comercial en polvo, uno con BACTAR-P y uno con el doble de dosis de BACTAR-P.</p>
+      </div>
+      <div class="tabla-caja comparativo" data-anim="fadeInUp" data-delay="150">
+        <table>
+          <thead>
+            <tr><th scope="col"></th><th scope="col">Otro producto</th><th scope="col">BACTAR-P</th><th scope="col">BACTAR-P doble dosis</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Costra</th><td>Dura, seca y gruesa</td><td>Blanda, fina y húmeda</td><td>Sin costra</td></tr>
+            <tr><th scope="row">Purín</th><td>Oscuro y muy espeso</td><td>Más fluido, grisáceo</td><td>Claro y fluido</td></tr>
+            <tr><th scope="row">Olor</th><td>Fuerte</td><td>Menor</td><td>Casi imperceptible</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:20px;max-width:680px" data-anim="fadeInUp">El personal destacó además que en los módulos con BACTAR-P no hizo falta romper la costra para aplicar, y que había menos moscas en el sector.</p>
+    </div>
+  </section>
+
+  <!-- 6. Por qué los resultados son dispares + cómo trabajamos -->
+  <section class="seccion">
+    <div class="wrap">
+      <div class="grilla-2">
+        <div class="texto-largo" data-anim="fadeInLeft">
+          <span class="etiqueta">Tratamientos biológicos</span>
+          <h2>Por qué los tratamientos biológicos dan resultados dispares</h2>
+          <p>Los aditivos biológicos para fosas tienen resultados muy distintos entre sí. Una revisión científica de los aditivos evaluados hasta 2001 encontró que la mayoría no mostraba efectos claros sobre los sólidos del purín (McCrory y Hobbs, <em>Journal of Environmental Quality</em>). El resultado depende del producto y de cómo se aplica.</p>
+        </div>
+        <ul class="lista" data-anim="fadeInRight" data-delay="200">
+          <li><strong>Viabilidad:</strong> que las bacterias lleguen vivas y en cantidad a la fosa. Los productos en polvo, además, tienen que disolverse y rehidratarse antes de empezar a actuar; BACTAR-P es líquido, listo para usar, con las bacterias y las enzimas en solución.</li>
+          <li><strong>Dosis según el estado de la fosa:</strong> una fosa cargada necesita mucho más que una recién vaciada.</li>
+          <li><strong>Continuidad:</strong> las dosis de mantenimiento sostienen la población de bacterias activa.</li>
+          <li><strong>Condiciones de la fosa:</strong> los desinfectantes fuertes y los antibióticos en el agua de lavado pueden inactivar las bacterias.</li>
+          <li><strong>Medición:</strong> sin datos de antes y después, es difícil saber si el tratamiento funcionó o falló por alguna de estas causas.</li>
+        </ul>
+      </div>
+
+      <div class="encabezado-seccion" style="margin-top:64px" data-anim="fadeInUp">
+        <span class="etiqueta">Método</span>
+        <h2>Cómo trabajamos</h2>
+      </div>
+      <ol class="pasos">
+        <li data-anim="fadeInUp"><h3>Diagnóstico</h3><p>Relevamos el sistema de fosas, el estado de cada una, la frecuencia de vaciado y los productos de limpieza que se usan.</p></li>
+        <li data-anim="fadeInUp" data-delay="150"><h3>Dosis a medida</h3><p>La primera dosis se define según ese diagnóstico, y luego se mantiene cada 15 días.</p></li>
+        <li data-anim="fadeInUp" data-delay="300"><h3>Acompañamiento</h3><p>Seguimos el tratamiento con el personal de la granja y ajustamos lo que haga falta.</p></li>
+        <li data-anim="fadeInUp" data-delay="450"><h3>Medición</h3><p>Comparamos fosas tratadas con fosas testigo, con indicadores acordados de antemano.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 7. Productividad y economía circular -->
+  <section class="seccion blanca">
+    <div class="wrap">
+      <div class="encabezado-seccion" data-anim="fadeInUp">
+        <span class="etiqueta">Productividad y economía circular</span>
+        <h2>Más productividad y un purín que es recurso</h2>
+      </div>
+      <div class="grilla-3">
+        <article class="tarjeta destacada" data-anim="fadeInUp">
+          <span class="cifra">+6,1 %</span>
+          <h3>Ambiente del galpón y ganancia de peso</h3>
+          <p>Los productores que usan BACTAR-P reportan menos olor y amoníaco en el galpón. El amoníaco tiene un costo productivo: en una granja comercial de engorde de Estados Unidos, al bajar el amoníaco del galpón de 11,3 a 2,8 ppm, la ganancia diaria de peso mejoró un 6,1 % y la conversión un 5,1 % (Vanotti y colaboradores, USDA, 2019).</p>
+          <p>Según nuestra estimación para granjas de más de 500 madres, el tratamiento con BACTAR-P representa menos del 1 % del costo de producción del kilo vivo.</p>
+        </article>
+        <article class="tarjeta" data-anim="fadeInUp" data-delay="150">
+          <h3>Operación de la granja</h3>
+          <p>Un purín con menos sólidos se bombea y se vacía con menos trabajo, deja menos barro en el fondo y reduce la carga sobre bombas y cañerías.</p>
+        </article>
+        <article class="tarjeta" data-anim="fadeInUp" data-delay="300">
+          <h3>El purín como recurso</h3>
+          <p>En El Huaira el nitrógeno total se mantuvo y una parte pasó de la forma orgánica al amonio, que es la que el cultivo toma primero. Un purín más líquido y homogéneo es también más fácil de distribuir en el campo o de derivar a otros usos, como la biodigestión.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Propuesta de ensayo -->
+  <section class="seccion propuesta" id="ensayo">
+    <div class="wrap">
+      <div class="grilla-2">
+        <div class="texto-largo" data-anim="fadeInLeft">
+          <span class="etiqueta">Propuesta</span>
+          <h2>Ensayo con protocolo en su granja</h2>
+          <p>Proponemos un ensayo diseñado en conjunto con su equipo técnico, para que la decisión se tome con datos de su propia granja.</p>
+        </div>
+        <ul class="lista" data-anim="fadeInRight" data-delay="200">
+          <li><strong>Diseño:</strong> dos galpones de la misma categoría y edad, uno tratado con BACTAR-P y otro testigo, durante un ciclo completo.</li>
+          <li><strong>Inicio:</strong> diagnóstico de las fosas y definición de la dosis.</li>
+          <li><strong>Qué aportamos:</strong> el producto, el diagnóstico, el seguimiento técnico durante todo el ensayo y el informe final.</li>
+          <li><strong>Resultados:</strong> se comparten completos con el equipo de la granja.</li>
+        </ul>
+      </div>
+      <div class="tabla-caja" style="margin-top:40px" data-anim="fadeInUp">
+        <table>
+          <thead>
+            <tr><th scope="col">Indicador</th><th scope="col">Cómo se mide</th><th scope="col">Frecuencia</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Amoníaco en el galpón</th><td>Medidor portátil a la altura del animal</td><td>Semanal</td></tr>
+            <tr><th scope="row">Purín</th><td>Análisis de laboratorio: sólidos, nitrógeno, amonio y DQO</td><td>Al inicio y al final, tratado y testigo</td></tr>
+            <tr><th scope="row">Vaciado</th><td>Tiempo de descarga y altura del barro residual</td><td>En cada vaciado</td></tr>
+            <tr><th scope="row">Costra, olor y moscas</th><td>Planilla de observación del personal</td><td>Semanal</td></tr>
+            <tr><th scope="row">Productivos</th><td>Ganancia de peso, conversión y mortandad, de los registros de la granja</td><td>Al cierre del ciclo</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. Efluente de faena -->
+  <section class="seccion">
+    <div class="wrap grilla-2" style="align-items:center">
+      <figure class="foto apaisada" data-anim="fadeInLeft">
+        <img src="img/huaira-galpon.jpg" alt="Galpón de la granja El Huaira visto desde afuera" width="1200" height="1600" loading="lazy" style="object-position:center 62%">
+      </figure>
+      <div class="texto-largo" data-anim="fadeInRight" data-delay="200">
+        <span class="etiqueta">Frigorífico</span>
+        <h2>También para el efluente de faena</h2>
+        <p>El efluente de un frigorífico porcino tiene una carga alta de grasas y materia orgánica. BACTAR-EF, de la misma línea, está formulado con <em>Bacillus</em> y enzimas para fluidizar grasas, evitar la acumulación de materia orgánica en cámaras y cañerías, y acompañar el tratamiento biológico de la planta. Podemos evaluarlo con el mismo criterio de diagnóstico y medición.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Contacto -->
+  <section class="seccion contacto" id="contacto">
+    <div class="wrap">
+      <div class="encabezado-seccion" data-anim="fadeInUp">
+        <span class="etiqueta">Contacto</span>
+        <h2>Hablemos del ensayo</h2>
+      </div>
+      <div class="personas" data-anim="fadeInUp" data-delay="150">
+        <div class="persona"><strong>Andrés Basso</strong><a href="tel:+5493525447457">+54 9 3525 44-7457</a></div>
+        <div class="persona"><strong>Pablo Díaz Azulay</strong><a href="tel:+5493516880339">+54 9 3516 88-0339</a></div>
+        <div class="persona"><strong>Correo</strong><a href="mailto:ventas@criza.bio">ventas@criza.bio</a></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="pie">
+    <div class="wrap pie-marcas">
+      <div class="pie-marca">
+        <span class="pie-rol">Produce</span>
+        <img class="logo-microbigs" src="img/logo-microbigs.png" alt="MicroBigs" width="596" height="120">
+        <span class="pie-lugar">Laboratorio en Río Tercero, Córdoba</span>
+      </div>
+      <div class="pie-marca">
+        <span class="pie-rol">Comercializa</span>
+        <img class="logo-criza" src="img/logo-criza.png" alt="CRIZA" width="506" height="147">
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  // Movimiento al entrar en pantalla. Sin IntersectionObserver o con "reducir movimiento", todo se ve fijo.
+  var raiz = document.querySelector(".mbp");
+  var reducir = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function contar(el) {
+    var fin = parseInt(el.getAttribute("data-contar"), 10);
+    var inicio = null;
+    function paso(t) {
+      if (inicio === null) inicio = t;
+      var avance = Math.min(1, (t - inicio) / 1400);
+      el.textContent = Math.round(fin * (1 - Math.pow(1 - avance, 3)));
+      if (avance < 1) requestAnimationFrame(paso);
+    }
+    el.textContent = "0";
+    requestAnimationFrame(paso);
+  }
+
+  if (raiz && "IntersectionObserver" in window && !reducir) {
+    raiz.classList.add("mbp-anim");
+    var observador = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (entrada) {
+        if (!entrada.isIntersecting) return;
+        var el = entrada.target;
+        observador.unobserve(el);
+        el.style.animationDelay = (el.getAttribute("data-delay") || 0) + "ms";
+        el.classList.add("mbp-visible");
+        el.addEventListener("animationend", function fin(ev) {
+          if (ev.target !== el) return;
+          el.removeEventListener("animationend", fin);
+          el.removeAttribute("data-anim");
+          el.classList.remove("mbp-visible");
+          el.style.animationDelay = "";
+        });
+        var numero = el.querySelector("[data-contar]");
+        if (numero) setTimeout(function () { contar(numero); }, parseInt(el.getAttribute("data-delay") || 0, 10));
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+    raiz.querySelectorAll("[data-anim]").forEach(function (el) { observador.observe(el); });
+  }
+})();
+</script>
+</body>
+</html>
