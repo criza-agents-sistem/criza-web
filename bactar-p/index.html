@@ -266,6 +266,13 @@
   .mbp .propuesta .lista li::before { background: transparent; border-color: #9FE3C3; }
   .mbp .propuesta .tabla-caja { border-color: transparent; }
   .mbp .propuesta thead th { background: var(--verde); }
+  .mbp .condiciones { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .mbp .condicion { display: grid; gap: 12px; align-content: start; padding: 24px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); min-width: 0; }
+  .mbp .condicion h3 { color: var(--blanco); }
+  .mbp .condicion ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; color: #DDEFE6; }
+  .mbp .condicion li::marker { color: #9FE3C3; }
+  .mbp .condicion strong { color: var(--blanco); }
+  .mbp .propuesta .encabezado-seccion p { color: #CFE9DC; }
 
   /* Contacto */
   .mbp .contacto { background: var(--blanco); }
@@ -536,9 +543,9 @@
           <p>Proponemos un ensayo diseñado en conjunto con su equipo técnico, para que la decisión se tome con datos de su propia granja.</p>
         </div>
         <ul class="lista" data-anim="fadeInRight" data-delay="200">
-          <li><strong>Diseño:</strong> dos galpones de la misma categoría y edad, uno tratado con BACTAR-P y otro testigo, durante un ciclo completo.</li>
+          <li><strong>Diseño:</strong> galpones o sectores comparables, de la misma etapa productiva, al menos uno tratado con BACTAR-P y uno testigo, durante un ciclo completo.</li>
           <li><strong>Inicio:</strong> diagnóstico de las fosas y definición de la dosis.</li>
-          <li><strong>Qué aportamos:</strong> el producto, el diagnóstico, el seguimiento técnico durante todo el ensayo y el informe final.</li>
+          <li><strong>Qué aportamos:</strong> el producto, el diagnóstico, el cronograma de aplicación, el medidor de amoníaco, el seguimiento técnico durante todo el ensayo y el informe final.</li>
           <li><strong>Resultados:</strong> se comparten completos con el equipo de la granja.</li>
         </ul>
       </div>
@@ -548,13 +555,54 @@
             <tr><th scope="col">Indicador</th><th scope="col">Cómo se mide</th><th scope="col">Frecuencia</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Amoníaco en el galpón</th><td>Medidor portátil a la altura del animal</td><td>Semanal</td></tr>
-            <tr><th scope="row">Purín</th><td>Análisis de laboratorio: sólidos, nitrógeno, amonio y DQO</td><td>Al inicio y al final, tratado y testigo</td></tr>
-            <tr><th scope="row">Vaciado</th><td>Tiempo de descarga y altura del barro residual</td><td>En cada vaciado</td></tr>
-            <tr><th scope="row">Costra, olor y moscas</th><td>Planilla de observación del personal</td><td>Semanal</td></tr>
-            <tr><th scope="row">Productivos</th><td>Ganancia de peso, conversión y mortandad, de los registros de la granja</td><td>Al cierre del ciclo</td></tr>
+            <tr><th scope="row">Amoníaco en el aire</th><td>Medidor portátil a la altura del animal, que queda en la granja</td><td>Cada 15 días</td></tr>
+            <tr><th scope="row">Consumo de agua</th><td>Registros de la granja, aparte del agua usada para aplicar el producto</td><td>Cada 15 días</td></tr>
+            <tr><th scope="row">Purín</th><td>Análisis de laboratorio: sólidos, nitrógeno, amonio y DQO</td><td>Día 0, a los 45 días y al final del ciclo, tratado y testigo</td></tr>
+            <tr><th scope="row">Fluidez y vaciado</th><td>Tiempo de descarga, flóculos y altura del barro residual</td><td>En cada vaciado</td></tr>
+            <tr><th scope="row">Costra, olor y moscas</th><td>Planilla de observación, con fotos o videos</td><td>Cada 15 días</td></tr>
+            <tr><th scope="row">Productivos</th><td>Ganancia de peso, sanidad y mortandad, de los registros de la granja</td><td>Al cierre del ciclo</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <div class="encabezado-seccion" style="margin-top:64px;margin-bottom:24px" data-anim="fadeInUp" id="condiciones">
+        <span class="etiqueta">Condiciones</span>
+        <h2>Condiciones del ensayo</h2>
+        <p>Buscamos que la granja trabaje como siempre: el producto tiene que funcionar en las condiciones normales de la granja. Estas condiciones aseguran que la única diferencia entre lo tratado y lo testigo sea BACTAR-P. Las ajustamos en conjunto con su equipo.</p>
+      </div>
+      <div class="condiciones">
+        <div class="condicion" data-anim="fadeInUp">
+          <h3>Instalaciones</h3>
+          <ul>
+            <li>Idealmente, al menos tres fosas independientes. Si una fosa es compartida, se trata todo el galpón o sector que vuelca en ella.</li>
+            <li>Los animales de cada galpón o sector que se compara están en la misma etapa productiva, preferentemente engorde, con cantidad y peso similares y con ventilación similar.</li>
+            <li>Al inicio se registra el estado de cada fosa: vacía o con carga (en %), costra superficial (baja, media o alta) y presencia de larvas, moscas, otros insectos o animales.</li>
+          </ul>
+        </div>
+        <div class="condicion" data-anim="fadeInUp" data-delay="150">
+          <h3>Aplicación</h3>
+          <ul>
+            <li>Con los datos iniciales hacemos el diagnóstico y definimos la dosis y la frecuencia. La granja aplica según el cronograma que le pasamos, respetando dosis y fechas, sin saltear aplicaciones.</li>
+            <li>Si la fosa tiene costra o mucho barro, el producto se aplica con abundante agua: las bacterias necesitan agua para penetrar y actuar. Esa agua se registra aparte.</li>
+            <li>Antes de cada vaciado de fosa nos avisan, porque marca el inicio y el fin de las mediciones.</li>
+          </ul>
+        </div>
+        <div class="condicion" data-anim="fadeInUp">
+          <h3>Manejo durante el ensayo</h3>
+          <ul>
+            <li>En las fosas tratadas no se vuelca cloro, desinfectantes, cal, antibióticos fuera de lo habitual ni otros productos para efluentes, porque afectan a las bacterias.</li>
+            <li>Se mantiene el manejo de siempre (limpieza, agua, ventilación y alimentación) en todos los galpones o sectores del ensayo, para que la única variable sea el producto.</li>
+          </ul>
+        </div>
+        <div class="condicion" data-anim="fadeInUp" data-delay="150">
+          <h3>Registros</h3>
+          <ul>
+            <li><strong>Antes de arrancar:</strong> cantidad de animales, dimensiones de las fosas, cómo se manejan hoy los efluentes, problemas frecuentes (cañerías tapadas, bombas rotas), tiempo de vaciado, operarios que intervienen, destino de los efluentes y caudal de agua de limpieza. Con fotos o videos.</li>
+            <li><strong>Durante el ensayo, por galpón o sector:</strong> consumo de agua, amoníaco en el aire, sanidad, mortandad, ganancia de peso, moscas y olor (+, ++, +++).</li>
+            <li><strong>Muestras de purín:</strong> día 0, a los 45 días y al final del ciclo de engorde.</li>
+            <li><strong>Seguimiento:</strong> cada 15 días, con la planilla de observación y fotos o videos.</li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>
