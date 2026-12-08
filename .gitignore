@@ -8,3 +8,7 @@ node_modules/
 assets/Foto Sebastián Bizzi.jpg
 assets/foto andres .png
 assets/foto_pablo.jpeg
+
+# secretos locales (seguimiento de ensayos)
+.env*
+.vercel

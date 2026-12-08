@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0E3B2C">
+<title>Ensayos en granja · Equipo | CRIZA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Maven+Pro:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/ensayo/estilo.css">
+<style>
+  body { font-size: 16px; }
+  .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .lista-ensayos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .ensayo-card { cursor: pointer; text-align: left; }
+  .ensayo-card:hover { border-color: var(--verde); }
+  .link-encargado { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .link-encargado code { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; background: #F0F5F2; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+  .galpon-fila { display: grid; grid-template-columns: 1fr 150px 44px; gap: 8px; align-items: center; }
+  .galpon-fila button.x { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--borde); background: #fff; cursor: pointer; font-size: 18px; }
+  td .fotos img { width: 56px; height: 56px; cursor: zoom-in; }
+  .cab-detalle { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; }
+  .visor { position: fixed; inset: 0; background: rgba(10,25,18,.88); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+  .visor img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+  .tratado-col { color: var(--verde-oscuro); }
+  .testigo-col { color: var(--suave); }
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="contenedor ancho">
+    <div class="marca"><span>CRIZA · ENSAYOS EN GRANJA</span><button class="boton chico secundario" id="salir" type="button" hidden>Salir</button></div>
+    <h1>Seguimiento de ensayos</h1>
+    <p class="sub">Vista del equipo: crear ensayos, pasar el link al encargado y ver lo cargado.</p>
+  </div>
+</header>
+
+<main class="contenedor ancho" id="app"></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="visor" id="visor" hidden><img alt="Foto del ensayo"></div>
+
+<script>
+(() => {
+  'use strict';
+  const app = document.getElementById('app');
+  const CLAVE = 'criza_equipo_clave';
+  let clave = '';
+  try { clave = localStorage.getItem(CLAVE) || ''; } catch {}
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fechaLinda = (iso) => { if (!iso) return '—'; const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
+  const hoy = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const coma = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
+  const TIPOS = { recorrida: 'Recorrida', aplicacion: 'Aplicación', agua: 'Agua', vaciado: 'Vaciado y limpieza', sanidad: 'Sanidad', nota: 'Nota o foto' };
+
+  function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3000); }
+
+  async function api(metodo, url, cuerpo) {
+    const r = await fetch(url, {
+      method: metodo,
+      headers: { 'x-equipo-key': clave, ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    });
+    let j = {}; try { j = await r.json(); } catch {}
+    if (r.status === 401) { salir(); throw new Error('Clave incorrecta'); }
+    if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+    return j;
+  }
+
+  // Las fotos son privadas: se piden con la clave y se muestran como blob local.
+  const cacheFotos = new Map();
+  async function cargarFotos(raiz) {
+    for (const img of raiz.querySelectorAll('img[data-foto]')) {
+      const p = img.dataset.foto;
+      try {
+        if (!cacheFotos.has(p)) {
+          const r = await fetch('/api/foto?p=' + encodeURIComponent(p), { headers: { 'x-equipo-key': clave } });
+          if (!r.ok) continue;
+          cacheFotos.set(p, URL.createObjectURL(await r.blob()));
+        }
+        img.src = cacheFotos.get(p);
+        img.onclick = () => { const v = document.getElementById('visor'); v.querySelector('img').src = img.src; v.hidden = false; };
+      } catch {}
+    }
+  }
+  document.getElementById('visor').onclick = (e) => { e.currentTarget.hidden = true; };
+
+  function salir() {
+    clave = '';
+    try { localStorage.removeItem(CLAVE); } catch {}
+    document.getElementById('salir').hidden = true;
+    pantallaClave();
+  }
+  document.getElementById('salir').onclick = salir;
+
+  function pantallaClave(error) {
+    app.innerHTML = `<section class="tarjeta" style="max-width:420px">
+      <h2>Entrar</h2>
+      <label class="campo"><span>Clave del equipo</span><input type="password" id="clave" autocomplete="current-password"></label>
+      ${error ? `<div class="aviso error">${esc(error)}</div>` : ''}
+      <button class="boton" id="entrar" type="button">Entrar</button>
+    </section>`;
+    const inp = document.getElementById('clave');
+    inp.focus();
+    const ir = async () => {
+      clave = inp.value.trim();
+      if (!clave) return;
+      try { await api('GET', '/api/equipo'); }
+      catch (e) { return pantallaClave(e.message); }
+      try { localStorage.setItem(CLAVE, clave); } catch {}
+      lista();
+    };
+    document.getElementById('entrar').onclick = ir;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') ir(); };
+  }
+
+  // ---------- Lista ----------
+  async function lista() {
+    document.getElementById('salir').hidden = false;
+    app.innerHTML = '<div class="aviso">Cargando…</div>';
+    let d;
+    try { d = await api('GET', '/api/equipo'); } catch (e) { app.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; return; }
+    app.innerHTML = `
+      <div class="cab-detalle"><h2>Ensayos</h2><button class="boton" id="nuevo" type="button">Nuevo ensayo</button></div>
+      ${d.ensayos.length ? `<div class="lista-ensayos">${d.ensayos.map((e) => `
+        <button class="tarjeta ensayo-card" data-id="${e.id}" type="button">
+          <div class="cab-detalle"><h3>${esc(e.nombre)}</h3>${e.activo ? '<span class="etiqueta tratado">En curso</span>' : '<span class="etiqueta testigo">Cerrado</span>'}</div>
+          <p class="chico">${esc(e.granja || '')}${e.granja ? ' · ' : ''}${e.galpones} galpones · inicio ${fechaLinda(e.fecha_inicio)}</p>
+          <p>${e.registros} cargas · última ${fechaLinda(e.ultima_carga)}</p>
+        </button>`).join('')}</div>` : '<p class="chico">Todavía no hay ensayos. Creá el primero.</p>'}`;
+    document.getElementById('nuevo').onclick = nuevo;
+    app.querySelectorAll('.ensayo-card').forEach((b) => { b.onclick = () => detalle(Number(b.dataset.id)); });
+  }
+
+  // ---------- Nuevo ----------
+  function nuevo() {
+    app.innerHTML = `<section class="tarjeta" style="max-width:720px">
+      <button class="volver" type="button" id="volver">← Ensayos</button>
+      <h2>Nuevo ensayo</h2>
+      <div class="fila">
+        <label class="campo"><span>Nombre del ensayo</span><input type="text" id="n-nombre" placeholder="BACTAR-P en engorde" maxlength="120"></label>
+        <label class="campo"><span>Granja</span><input type="text" id="n-granja" maxlength="120"></label>
+      </div>
+      <div class="fila">
+        <label class="campo"><span>Inicio</span><input type="date" id="n-inicio" value="${hoy()}"></label>
+        <label class="campo"><span>Días entre recorridas</span><input type="number" id="n-dias" value="15" min="1" max="90"></label>
+        <label class="campo"><span>WhatsApp para avisos y videos</span><input type="tel" id="n-wa" placeholder="5493511234567"><small>Con código de país, sin + ni espacios. Opcional.</small></label>
+      </div>
+      <div class="campo"><span>Galpones</span><small>Cada galpón completo, con todas sus fosas. Al menos uno tratado y uno testigo.</small></div>
+      <div id="galpones" style="display:flex;flex-direction:column;gap:8px"></div>
+      <button class="boton secundario" id="mas-galpon" type="button">Agregar galpón</button>
+      <div class="aviso error" id="error" hidden></div>
+      <button class="boton" id="crear" type="button">Crear ensayo</button>
+    </section>`;
+    const cont = document.getElementById('galpones');
+    const fila = (nombre, trat) => {
+      const div = document.createElement('div');
+      div.className = 'galpon-fila';
+      div.innerHTML = `<input type="text" placeholder="Nombre del galpón" maxlength="60" value="${esc(nombre)}">
+        <select><option value="tratado"${trat === 'tratado' ? ' selected' : ''}>Con BACTAR-P</option><option value="testigo"${trat === 'testigo' ? ' selected' : ''}>Testigo</option></select>
+        <button class="x" type="button" aria-label="Quitar galpón">×</button>`;
+      div.querySelector('.x').onclick = () => div.remove();
+      cont.appendChild(div);
+    };
+    fila('Galpón 1', 'tratado'); fila('Galpón 2', 'testigo');
+    document.getElementById('mas-galpon').onclick = () => fila('', 'tratado');
+    document.getElementById('volver').onclick = lista;
+    document.getElementById('crear').onclick = async (ev) => {
+      const err = document.getElementById('error'); err.hidden = true;
+      const galpones = [...cont.children].map((d) => ({ nombre: d.querySelector('input').value.trim(), tratamiento: d.querySelector('select').value })).filter((g) => g.nombre);
+      ev.target.disabled = true;
+      try {
+        const r = await api('POST', '/api/equipo', {
+          accion: 'crear',
+          nombre: document.getElementById('n-nombre').value,
+          granja: document.getElementById('n-granja').value,
+          fecha_inicio: document.getElementById('n-inicio').value,
+          dias_seguimiento: Number(document.getElementById('n-dias').value),
+          aviso_whatsapp: document.getElementById('n-wa').value,
+          galpones,
+        });
+        toast('Ensayo creado');
+        mostrarDetalle(r);
+      } catch (e) { err.textContent = e.message; err.hidden = false; ev.target.disabled = false; }
+    };
+  }
+
+  // ---------- Detalle ----------
+  async function detalle(id) {
+    app.innerHTML = '<div class="aviso">Cargando…</div>';
+    try { mostrarDetalle(await api('GET', '/api/equipo?id=' + id)); }
+    catch (e) { app.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
+  }
+
+  function textoDatos(d) {
+    const mas = (n) => '+'.repeat(n);
+    const p = [];
+    if (d.nh3_ppm !== undefined) p.push(`NH₃ ${coma(d.nh3_ppm)} ppm`);
+    if (d.olor) p.push(`olor ${mas(d.olor)}`);
+    if (d.costra) p.push(`costra ${d.costra}`);
+    if (d.moscas !== undefined) p.push(d.moscas ? `moscas ${mas(d.moscas)}` : 'sin moscas');
+    if (d.larvas !== undefined) p.push(d.larvas ? 'con larvas' : 'sin larvas');
+    if (d.litros_producto !== undefined) p.push(`${coma(d.litros_producto)} L producto`);
+    if (d.litros_agua !== undefined) p.push(`${coma(d.litros_agua)} L agua de aplicación`);
+    if (d.litros !== undefined) p.push(`${coma(d.litros)} L agregados`);
+    if (d.lectura_medidor !== undefined) p.push(`medidor ${coma(d.lectura_medidor)}`);
+    if (d.vaciado) p.push(`vaciado ${d.vaciado}`);
+    if (d.tiempo_descarga_h !== undefined) p.push(`descarga ${coma(d.tiempo_descarga_h)} h`);
+    if (d.tiempo_limpieza_h !== undefined) p.push(`limpieza ${coma(d.tiempo_limpieza_h)} h`);
+    if (d.floculos !== undefined) p.push(d.floculos ? 'con flóculos' : 'sin flóculos');
+    if (d.barro_cm !== undefined) p.push(`barro ${coma(d.barro_cm)} cm`);
+    if (d.muertos !== undefined) p.push(`${d.muertos} muertos`);
+    if (d.peso_promedio_kg !== undefined) p.push(`peso ${coma(d.peso_promedio_kg)} kg`);
+    if (d.tratamientos) p.push(d.tratamientos);
+    if (d.texto) p.push(d.texto);
+    if (d.nota) p.push(d.nota);
+    return p.join(' · ');
+  }
+
+  // Columnas del CSV (se abre directo en Excel: separador ; y decimales con coma).
+  const COLS = [
+    ['fecha', 'Fecha'], ['galpon', 'Galpón'], ['tratamiento', 'Tratamiento'], ['tipo', 'Tipo'],
+    ['nh3_ppm', 'NH3 (ppm)'], ['olor', 'Olor (1-3)'], ['costra', 'Costra'], ['moscas', 'Moscas (0-3)'], ['larvas', 'Larvas'],
+    ['litros_producto', 'Producto (L)'], ['litros_agua', 'Agua de aplicación (L)'], ['litros', 'Agua agregada (L)'], ['lectura_medidor', 'Medidor'],
+    ['vaciado', 'Vaciado'], ['tiempo_descarga_h', 'Descarga (h)'], ['tiempo_limpieza_h', 'Limpieza de fosas (h)'], ['floculos', 'Flóculos'], ['barro_cm', 'Barro (cm)'],
+    ['muertos', 'Muertos'], ['tratamientos', 'Tratamientos'], ['peso_promedio_kg', 'Peso promedio (kg)'],
+    ['texto', 'Nota'], ['fotos', 'Fotos'], ['autor', 'Cargó'], ['creado_en', 'Cargado el'],
+  ];
+  function csv(D) {
+    const gs = new Map(D.galpones.map((g) => [g.id, g]));
+    const celda = (v) => {
+      if (v === undefined || v === null) return '';
+      if (typeof v === 'boolean') return v ? 'sí' : 'no';
+      if (typeof v === 'number') return coma(v);
+      const s = String(v);
+      return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const filas = D.registros.map((r) => {
+      const g = gs.get(r.galpon_id);
+      const d = r.datos || {};
+      const cargado = r.creado_en ? new Date(r.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+      const base = { fecha: fechaLinda(r.fecha), galpon: g?.nombre || '', tratamiento: g ? (g.tratamiento === 'tratado' ? 'BACTAR-P' : 'testigo') : '',
+        tipo: TIPOS[r.tipo] || r.tipo, autor: r.autor, creado_en: cargado,
+        fotos: (d.fotos || []).length || '', texto: [d.texto, d.nota].filter(Boolean).join(' · ') };
+      return COLS.map(([k]) => celda(k in base ? base[k] : d[k])).join(';');
+    });
+    return '﻿' + [COLS.map((c) => c[1]).join(';'), ...filas].join('\r\n');
+  }
+
+  function mostrarDetalle(D) {
+    const e = D.ensayo;
+    const gs = new Map(D.galpones.map((g) => [g.id, g]));
+    const link = `${location.origin}/ensayo/${e.codigo}`;
+    const msj = `Hola, este es el link para cargar el seguimiento del ensayo de BACTAR-P${e.granja ? ' en ' + e.granja : ''}: ${link}\nSe abre en el celular, no hace falta instalar nada.`;
+
+    // Tabla de amoníaco: una fila por fecha, una columna por galpón.
+    const rec = D.registros.filter((r) => r.tipo === 'recorrida' && r.datos?.nh3_ppm !== undefined);
+    const fechas = [...new Set(rec.map((r) => r.fecha))].sort();
+    const nh3 = (f, gid) => rec.filter((r) => r.fecha === f && r.galpon_id === gid).map((r) => r.datos.nh3_ppm);
+    const prom = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
+    const porTrat = (f, t) => prom(D.galpones.filter((g) => g.tratamiento === t).flatMap((g) => nh3(f, g.id)));
+
+    app.innerHTML = `
+      <button class="volver" type="button" id="volver">← Ensayos</button>
+      <section class="tarjeta">
+        <div class="cab-detalle">
+          <div><h2>${esc(e.nombre)}</h2><p class="chico">${esc(e.granja || '')}${e.granja ? ' · ' : ''}${esc(e.producto)} · inicio ${fechaLinda(e.fecha_inicio)} · recorrida cada ${e.dias_seguimiento} días</p></div>
+          ${e.activo ? '<span class="etiqueta tratado">En curso</span>' : '<span class="etiqueta testigo">Cerrado</span>'}
+        </div>
+        <div class="campo"><span>Link para el encargado</span>
+          <div class="link-encargado"><code>${esc(link)}</code>
+            <button class="boton chico secundario" id="copiar" type="button">Copiar</button>
+            <a class="boton chico wa" href="https://wa.me/?text=${encodeURIComponent(msj)}" target="_blank" rel="noopener">Pasar por WhatsApp</a>
+          </div>
+          <small>Quien tenga el link puede cargar datos en este ensayo. Pasalo solo al encargado.</small>
+        </div>
+        <div class="botonera">
+          <button class="boton chico secundario" id="csv" type="button">Descargar planilla (Excel)</button>
+          <button class="boton chico secundario" id="editar" type="button">Editar datos del ensayo</button>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h3>Galpones</h3>
+        <div class="botonera">${D.galpones.map((g) => `<span class="etiqueta ${g.tratamiento}">${esc(g.nombre)} · ${g.tratamiento === 'tratado' ? 'BACTAR-P' : 'testigo'}</span>`).join('')}</div>
+        <div class="galpon-fila" style="grid-template-columns:1fr 150px auto">
+          <input type="text" id="g-nombre" placeholder="Agregar galpón" maxlength="60">
+          <select id="g-trat"><option value="tratado">Con BACTAR-P</option><option value="testigo">Testigo</option></select>
+          <button class="boton chico secundario" id="g-agregar" type="button">Agregar</button>
+        </div>
+      </section>
+
+      <section class="tarjeta">
+        <h3>Amoníaco en el aire (ppm)</h3>
+        ${fechas.length ? `<div class="tabla-scroll"><table>
+          <thead><tr><th>Fecha</th>${D.galpones.map((g) => `<th class="${g.tratamiento}-col">${esc(g.nombre)}</th>`).join('')}<th>Prom. BACTAR-P</th><th>Prom. testigo</th></tr></thead>
+          <tbody>${fechas.map((f) => `<tr><td>${fechaLinda(f)}</td>${D.galpones.map((g) => `<td class="num">${nh3(f, g.id).map(coma).join(' / ') || '—'}</td>`).join('')}
+            <td class="num">${coma(porTrat(f, 'tratado')) || '—'}</td><td class="num">${coma(porTrat(f, 'testigo')) || '—'}</td></tr>`).join('')}</tbody>
+        </table></div>` : '<p class="chico">Todavía no hay mediciones de amoníaco.</p>'}
+      </section>
+
+      <section class="tarjeta">
+        <h3>Todo lo cargado (${D.registros.length})</h3>
+        ${D.registros.length ? `<div class="tabla-scroll"><table>
+          <thead><tr><th>Fecha</th><th>Galpón</th><th>Tipo</th><th>Datos</th><th>Fotos</th><th>Cargó</th></tr></thead>
+          <tbody>${[...D.registros].reverse().map((r) => { const g = gs.get(r.galpon_id); return `<tr>
+            <td>${fechaLinda(r.fecha)}</td>
+            <td>${g ? `<span class="${g.tratamiento}-col">${esc(g.nombre)}</span>` : '—'}</td>
+            <td>${esc(TIPOS[r.tipo] || r.tipo)}</td>
+            <td>${esc(textoDatos(r.datos || {}))}</td>
+            <td><div class="fotos">${(r.datos?.fotos || []).map((p) => `<img data-foto="${esc(p)}" alt="Foto">`).join('')}</div></td>
+            <td>${esc(r.autor || '')}</td></tr>`; }).join('')}</tbody>
+        </table></div>` : '<p class="chico">El encargado todavía no cargó nada.</p>'}
+      </section>`;
+
+    document.getElementById('volver').onclick = lista;
+    document.getElementById('copiar').onclick = async () => {
+      try { await navigator.clipboard.writeText(link); toast('Link copiado'); }
+      catch { toast('Copialo a mano: ' + link); }
+    };
+    document.getElementById('csv').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv(D)], { type: 'text/csv;charset=utf-8' }));
+      a.download = `ensayo-${(e.granja || e.nombre).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${hoy()}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+    document.getElementById('editar').onclick = () => editar(D);
+    document.getElementById('g-agregar').onclick = async () => {
+      const nombre = document.getElementById('g-nombre').value.trim();
+      if (!nombre) return;
+      try { mostrarDetalle(await api('POST', '/api/equipo', { accion: 'galpon', ensayo_id: e.id, nombre, tratamiento: document.getElementById('g-trat').value })); toast('Galpón agregado'); }
+      catch (er) { toast(er.message); }
+    };
+    cargarFotos(app);
+  }
+
+  function editar(D) {
+    const e = D.ensayo;
+    app.innerHTML = `<section class="tarjeta" style="max-width:720px">
+      <button class="volver" type="button" id="volver">← Volver</button>
+      <h2>Editar ensayo</h2>
+      <div class="fila">
+        <label class="campo"><span>Nombre</span><input type="text" id="e-nombre" value="${esc(e.nombre)}" maxlength="120"></label>
+        <label class="campo"><span>Granja</span><input type="text" id="e-granja" value="${esc(e.granja || '')}" maxlength="120"></label>
+      </div>
+      <div class="fila">
+        <label class="campo"><span>Inicio</span><input type="date" id="e-inicio" value="${esc(e.fecha_inicio || '')}"></label>
+        <label class="campo"><span>Días entre recorridas</span><input type="number" id="e-dias" value="${e.dias_seguimiento}" min="1" max="90"></label>
+        <label class="campo"><span>WhatsApp para avisos</span><input type="tel" id="e-wa" value="${esc(e.aviso_whatsapp || '')}"></label>
+      </div>
+      <label class="campo"><span>Notas internas</span><textarea id="e-notas" maxlength="2000">${esc(e.notas || '')}</textarea></label>
+      <label class="campo" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="e-activo" ${e.activo ? 'checked' : ''} style="width:22px;height:22px"> <span>Ensayo en curso (si lo destildás, el encargado ya no puede cargar)</span></label>
+      <div class="aviso error" id="error" hidden></div>
+      <button class="boton" id="guardar" type="button">Guardar</button>
+    </section>`;
+    document.getElementById('volver').onclick = () => mostrarDetalle(D);
+    document.getElementById('guardar').onclick = async () => {
+      try {
+        mostrarDetalle(await api('POST', '/api/equipo', {
+          accion: 'editar', id: e.id,
+          nombre: document.getElementById('e-nombre').value,
+          granja: document.getElementById('e-granja').value,
+          fecha_inicio: document.getElementById('e-inicio').value,
+          dias_seguimiento: Number(document.getElementById('e-dias').value),
+          aviso_whatsapp: document.getElementById('e-wa').value,
+          notas: document.getElementById('e-notas').value,
+          activo: document.getElementById('e-activo').checked,
+        }));
+        toast('Guardado');
+      } catch (er) { const x = document.getElementById('error'); x.textContent = er.message; x.hidden = false; }
+    };
+  }
+
+  if (clave) lista(); else pantallaClave();
+})();
+</script>
+</body>
+</html>
