@@ -118,7 +118,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid rgba(31,158,99,.2
 
 .opciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .opciones button {
-  flex: 1 1 0; min-width: 52px; min-height: 50px; padding: 8px 10px;
+  flex: 1 1 auto; min-width: 52px; min-height: 50px; padding: 8px 12px;
   border-radius: 12px; border: 1.5px solid var(--borde); background: #fff; cursor: pointer;
   font-weight: 600; font-size: 17px; color: var(--tinta);
 }
@@ -162,6 +162,47 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); vertical-align: top; }
 th { font-family: "Maven Pro", sans-serif; font-weight: 600; color: var(--tinta); background: #F0F5F2; white-space: nowrap; }
 td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Franja fija cuando el celular no tiene señal */
+.sin-senal {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--aviso); color: #fff; font-weight: 600; font-size: 15px;
+  padding: 10px max(16px, env(safe-area-inset-left, 0px));
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  text-align: center;
+}
+
+/* Número grande para el amoníaco y otros datos clave */
+.entrada.grande input { font-size: 28px; font-weight: 600; min-height: 64px; font-variant-numeric: tabular-nums; }
+.entrada.grande em { font-size: 18px; }
+
+.accion.media { grid-column: span 1; border-color: var(--aviso); background: var(--aviso-fondo); }
+.accion.media svg { color: var(--aviso); }
+
+.otro-valor { margin-top: 8px; }
+
+/* Nota de voz */
+.voz { display: flex; flex-direction: column; gap: 8px; }
+.voz .grabar { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 10px 16px; border-radius: 12px; border: 1.5px solid var(--verde); background: #fff; color: var(--verde-oscuro); font-weight: 600; cursor: pointer; }
+.voz .grabar.activa { background: var(--error); border-color: var(--error); color: #fff; }
+.voz .grabar .punto { width: 12px; height: 12px; border-radius: 50%; background: var(--error); }
+.voz .grabar.activa .punto { background: #fff; animation: latido 1s infinite; }
+@keyframes latido { 50% { opacity: .3; } }
+.voz .lista { display: flex; flex-direction: column; gap: 6px; }
+.voz .item { display: flex; align-items: center; gap: 8px; }
+.voz audio, .historial audio { width: 100%; max-width: 360px; height: 40px; }
+.voz .item button { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--tinta); color: #fff; cursor: pointer; }
+
+/* Estado de cada galpón en el inicio */
+.galpones-estado { display: flex; flex-direction: column; gap: 10px; }
+.galpon-estado { border: 1px solid var(--borde); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: #FBFDFC; }
+.galpon-estado .cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.galpon-estado .cab b { color: var(--tinta); font-family: "Maven Pro", sans-serif; }
+.galpon-estado p { font-size: 15px; }
+.galpon-estado .toca { color: #6B3F07; font-weight: 600; }
+
+.dosis { border: 2px solid var(--verde); border-radius: 14px; padding: 14px; background: var(--ok-fondo); display: flex; flex-direction: column; gap: 10px; }
+.dosis .grande { font-family: "Maven Pro", sans-serif; font-size: 20px; font-weight: 600; color: var(--tinta); }
 
 @media (min-width: 560px) {
   .acciones { grid-template-columns: repeat(3, minmax(0, 1fr)); }

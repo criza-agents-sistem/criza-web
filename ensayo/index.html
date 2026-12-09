@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<div class="sin-senal" id="sin-senal" hidden>Sin señal: lo que cargues se guarda en el celular y se envía solo cuando vuelva.</div>
+
 <header class="barra">
   <div class="contenedor">
     <div class="marca"><span>CRIZA · SEGUIMIENTO</span></div>
@@ -28,91 +30,101 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="/ensayo/etiquetas.js"></script>
 <script>
 (() => {
   'use strict';
+  const L = window.ENSAYO_ETIQUETAS;
 
   // ---------- Datos base ----------
   const partes = location.pathname.split('/').filter(Boolean);
   const CODIGO = (partes[1] || new URLSearchParams(location.search).get('c') || '').toLowerCase();
   const CLAVE_COLA = 'criza_ensayo_cola_' + CODIGO;
+  const CLAVE_MIOS = 'criza_ensayo_mios_' + CODIGO;   // client_id de lo cargado desde este celular
+  const CLAVE_CACHE = 'criza_ensayo_cache_' + CODIGO;
   const CLAVE_AUTOR = 'criza_ensayo_autor';
   const app = document.getElementById('app');
 
-  let E = null;            // respuesta del servidor: ensayo, galpones, registros, ultima_recorrida
+  let E = null;            // ensayo, galpones, registros, ultimos, ultima_recorrida
   let enviando = false;
-
-  const TIPOS = {
-    recorrida:  { nombre: 'Recorrida', icono: 'ojo' },
-    aplicacion: { nombre: 'Aplicación de BACTAR-P', icono: 'gota' },
-    agua:       { nombre: 'Agua agregada', icono: 'canilla' },
-    vaciado:    { nombre: 'Vaciado y limpieza de fosas', icono: 'flecha' },
-    sanidad:    { nombre: 'Sanidad, mortandad y peso', icono: 'cruz' },
-    nota:       { nombre: 'Nota o foto', icono: 'camara' },
-  };
-
-  // Formularios simples (la recorrida tiene el suyo, con todos los galpones juntos).
-  const FORMS = {
-    aplicacion: {
-      galpones: 'tratado',
-      ayuda: 'Según el cronograma que les pasamos, respetando dosis y fechas.',
-      campos: [
-        { k: 'litros_producto', l: 'Producto aplicado', u: 'litros' },
-        { k: 'litros_agua', l: 'Agua usada para aplicar', u: 'litros', a: 'Va aparte del agua que toman los animales.' },
-      ],
-    },
-    agua: {
-      ayuda: 'Cada vez que se agrega agua, según la dinámica de la granja.',
-      campos: [
-        { k: 'litros', l: 'Agua agregada', u: 'litros' },
-        { k: 'lectura_medidor', l: 'Lectura del medidor', u: '', a: 'Si el galpón tiene medidor.' },
-      ],
-    },
-    vaciado: {
-      ayuda: 'Avisanos antes de vaciar: marca el inicio y el fin de las mediciones.',
-      aviso: true,
-      campos: [
-        { k: 'vaciado', l: '¿Cómo se vació?', t: 'opc', ops: [['completo', 'Completo'], ['parcial', 'Parcial']] },
-        { k: 'tiempo_descarga_h', l: 'Tiempo de descarga', u: 'horas', a: 'Ejemplo: 1,5 es una hora y media.' },
-        { k: 'tiempo_limpieza_h', l: 'Tiempo de limpieza de las fosas', u: 'horas' },
-        { k: 'floculos', l: '¿Se ven flóculos en el efluente?', t: 'sino' },
-        { k: 'barro_cm', l: 'Barro que quedó en el fondo', u: 'cm' },
-      ],
-    },
-    sanidad: {
-      ayuda: 'Lo que registran durante el ciclo. Al cierre se hace un resumen.',
-      campos: [
-        { k: 'muertos', l: 'Animales muertos desde el último registro', u: 'animales' },
-        { k: 'tratamientos', l: 'Tratamientos o problemas sanitarios', t: 'texto' },
-        { k: 'peso_promedio_kg', l: 'Peso promedio', u: 'kg', a: 'Solo si se pesó.' },
-      ],
-    },
-    nota: {
-      galpones: 'opcional',
-      ayuda: 'Cualquier cosa que te parezca importante registrar.',
-      campos: [{ k: 'texto', l: '¿Qué viste?', t: 'area' }],
-    },
-  };
 
   const ICONOS = {
     ojo: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     gota: '<path d="M12 2.7s6 6.3 6 11a6 6 0 0 1-12 0c0-4.7 6-11 6-11Z"/>',
     canilla: '<path d="M4 9h9a3 3 0 0 1 3 3v2"/><path d="M8 9V6h5"/><path d="M10.5 6V4"/><path d="M16 18.5a1.5 1.5 0 1 1-3 0c0-1 1.5-3 1.5-3s1.5 2 1.5 3Z"/>',
     flecha: '<path d="M12 3v13"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/>',
+    alarma: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    frasco: '<path d="M9 3h6"/><path d="M10 3v5l-4 9a3 3 0 0 0 2.7 4h6.6A3 3 0 0 0 18 17l-4-9V3"/><path d="M7.5 14h9"/>',
     cruz: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
     camara: '<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>',
+    micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
   };
-  const icono = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[n]}</svg>`;
+  const icono = (n, tam) => `<svg viewBox="0 0 24 24" ${tam ? `width="${tam}" height="${tam}"` : ''} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[n]}</svg>`;
+
+  // Formularios. Tipos de campo: num, opc, sino, multi, rapido, texto, area, fecha.
+  const FORMS = {
+    agua: {
+      ayuda: 'Cada vez que se agrega agua, según la dinámica de la granja.',
+      campos: [
+        { k: 'litros', t: 'rapido', l: 'Litros de agua agregados', u: 'litros', ops: [100, 250, 500, 1000] },
+        { k: 'lectura_medidor', t: 'num', l: 'Lectura del medidor', a: 'Si el galpón tiene medidor.' },
+        { k: 'unidad_medidor', t: 'opc', l: 'El medidor marca en', ops: [['m3', 'm³'], ['litros', 'Litros']] },
+      ],
+    },
+    aviso_vaciado: {
+      ayuda: 'Avisanos antes de vaciar: tenemos que medir y sacar una muestra antes.',
+      sinFecha: true,
+      boton: 'Guardar aviso',
+      campos: [
+        { k: 'fecha_prevista', t: 'fecha', l: '¿Qué día van a vaciar?' },
+        { k: 'hora', t: 'texto', l: 'Hora aproximada', ph: 'Opcional. Ejemplo: 8 de la mañana', max: 20 },
+      ],
+    },
+    vaciado: {
+      ayuda: 'Cargalo cuando terminen de vaciar y limpiar las fosas del galpón.',
+      campos: [
+        { k: 'vaciado', t: 'opc', l: '¿Cómo se vació?', ops: [['completo', 'Completo'], ['parcial', 'Parcial']] },
+        { k: 'tiempo_descarga', t: 'opc', l: 'Tiempo de descarga', ops: Object.entries(L.TIEMPOS) },
+        { k: 'tiempo_limpieza', t: 'opc', l: 'Tiempo de limpieza de las fosas', ops: Object.entries(L.TIEMPOS) },
+        { k: 'obstrucciones', t: 'sino', l: '¿Hubo obstrucciones?' },
+        { k: 'floculos', t: 'sino', l: '¿Se ven flóculos en el efluente?' },
+        { k: 'barro', t: 'opc', l: 'Barro que quedó en el fondo', ops: Object.entries(L.BARRO) },
+      ],
+    },
+    muestra: {
+      ayuda: 'Si alguien de la granja sacó una muestra de purín, anotá de qué galpón y en qué momento.',
+      campos: [
+        { k: 'momento', t: 'opc', l: '¿En qué momento?', ops: Object.entries(L.MOMENTO) },
+      ],
+    },
+    sanidad: {
+      ayuda: 'Lo que registran durante el ciclo. Al cierre les pedimos los registros productivos del ciclo.',
+      campos: [
+        { k: 'muertos', t: 'rapido', l: 'Animales muertos desde el último registro', u: 'animales', ops: [0, 1, 2, 3], otro: 'Más' },
+        { k: 'problemas', t: 'multi', l: 'Problemas sanitarios', a: 'Podés marcar más de uno.', ops: Object.entries(L.PROBLEMAS) },
+        { k: 'tratamientos', t: 'texto', l: 'Tratamientos o medicación', ph: 'Opcional' },
+        { k: 'peso_promedio_kg', t: 'num', l: 'Peso promedio', u: 'kg', a: 'Solo si se pesó.' },
+      ],
+    },
+    nota: {
+      galpones: 'opcional',
+      ayuda: 'Cualquier cosa que te parezca importante registrar. Podés grabar un audio en vez de escribir.',
+      campos: [{ k: 'texto', t: 'area', l: '¿Qué viste?' }],
+      sinComentario: true,
+    },
+  };
 
   // ---------- Utilidades ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hoy = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-  const fechaLinda = (iso) => { if (!iso) return ''; const [a, m, d] = iso.split('-'); return `${d}/${m}/${a}`; };
+  const fechaLinda = L.fechaLinda;
+  const fechaCorta = (iso) => fechaLinda(iso).slice(0, 5);
   const sumarDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   const difDias = (a, b) => Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 864e5);
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   const galpon = (id) => (E?.galpones || []).find((g) => g.id === id);
-  const fotoUrl = (p) => `/api/foto?c=${encodeURIComponent(CODIGO)}&p=${encodeURIComponent(p)}`;
+  const archivoUrl = (p) => `/api/archivo?c=${encodeURIComponent(CODIGO)}&p=${encodeURIComponent(p)}`;
+  const etiquetaGalpon = (g) => `<span class="etiqueta ${g.tratamiento}">${g.tratamiento === 'tratado' ? 'Con BACTAR-P' : 'Testigo'}</span>`;
 
   function leer(clave, porDefecto) { try { const v = localStorage.getItem(clave); return v ? JSON.parse(v) : porDefecto; } catch { return porDefecto; } }
   function guardar(clave, valor) { try { localStorage.setItem(clave, JSON.stringify(valor)); return true; } catch { return false; } }
@@ -120,11 +132,12 @@
   let colaMemoria = null; // si el celular no deja guardar, la cola vive en memoria
   const cola = () => colaMemoria || leer(CLAVE_COLA, []);
   function setCola(c) { if (guardar(CLAVE_COLA, c)) colaMemoria = null; else colaMemoria = c; }
+  const mios = () => new Set(leer(CLAVE_MIOS, []));
 
   function toast(msg) {
     const t = document.getElementById('toast');
     t.textContent = msg; t.hidden = false;
-    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3200);
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3500);
   }
 
   async function api(metodo, url, cuerpo) {
@@ -156,9 +169,46 @@
       img.src = url;
     });
   }
+  const blobADataURL = (b) => new Promise((ok, mal) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = mal; f.readAsDataURL(b); });
+
+  // ---------- Señal ----------
+  function pintarSenal() { document.getElementById('sin-senal').hidden = navigator.onLine; }
+  window.addEventListener('offline', pintarSenal);
+  window.addEventListener('online', () => { pintarSenal(); enviarCola(); });
 
   // ---------- Envío (con cola para cuando no hay señal) ----------
-  // Cada ítem de la cola: { id, registros: [...], fotos: { indiceRegistro: [dataURL | ruta, ...] } }
+  // Cada ítem: { id, registros: [...], adjuntos: { indiceRegistro: { fotos: [dataURL|ruta], audios: [{d, t}|ruta] } } }
+  async function subirAdjuntos(c, item) {
+    if (item.fotos && !item.adjuntos) { // cola de la versión anterior
+      item.adjuntos = Object.fromEntries(Object.entries(item.fotos).map(([i, f]) => [i, { fotos: f }]));
+      delete item.fotos; setCola(c);
+    }
+    for (const [i, adj] of Object.entries(item.adjuntos || {})) {
+      for (const clase of ['fotos', 'audios']) {
+        const lista = adj[clase] || [];
+        for (let j = 0; j < lista.length; j++) {
+          const x = lista[j];
+          if (typeof x === 'string' && !x.startsWith('data:')) continue; // ya subido
+          try {
+            const r = clase === 'fotos'
+              ? await api('POST', '/api/archivo', { c: CODIGO, imagen: x })
+              : await api('POST', '/api/archivo', { c: CODIGO, audio: x.d, tipo: x.t });
+            lista[j] = r.ruta;
+          } catch (err) {
+            if (!(err.status >= 400 && err.status < 500)) throw err;
+            lista.splice(j, 1); j--; // el servidor no lo acepta: se descarta ese archivo y se sigue
+            toast(clase === 'fotos' ? 'Una foto no se pudo guardar.' : 'Una nota de voz no se pudo guardar.');
+          }
+          setCola(c);
+        }
+      }
+      const reg = item.registros[Number(i)];
+      reg.datos = { ...reg.datos };
+      if (adj.fotos?.length) reg.datos.fotos = adj.fotos;
+      if (adj.audios?.length) reg.datos.audios = adj.audios;
+    }
+  }
+
   async function enviarCola() {
     if (enviando) return;
     enviando = true;
@@ -166,28 +216,21 @@
       let c = cola();
       while (c.length) {
         const item = c[0];
-        for (const [i, lista] of Object.entries(item.fotos || {})) {
-          for (let j = 0; j < lista.length; j++) {
-            if (lista[j].startsWith('data:')) {
-              const r = await api('POST', '/api/foto', { c: CODIGO, imagen: lista[j] });
-              lista[j] = r.foto;
-              setCola(c);
-            }
-          }
-          const reg = item.registros[Number(i)];
-          reg.datos = { ...reg.datos, fotos: lista };
+        await subirAdjuntos(c, item);
+        try {
+          const r = await api('POST', '/api/ensayo', { c: CODIGO, registros: item.registros });
+          E = { ...E, ...r };
+          guardar(CLAVE_CACHE, E);
+        } catch (err) {
+          if (err.status >= 400 && err.status < 500) {
+            // El servidor rechazó el dato: no tiene sentido reintentarlo igual.
+            toast('No se pudo guardar: ' + err.message);
+            console.warn('registro descartado', item, err);
+          } else throw err;
         }
-        const r = await api('POST', '/api/ensayo', { c: CODIGO, registros: item.registros });
-        E = { ...E, ...r };
         c = cola(); c.shift(); setCola(c);
       }
     } catch (err) {
-      if (err.status && err.status >= 400 && err.status < 500) {
-        // El servidor rechazó el dato: no tiene sentido reintentarlo igual.
-        const c = cola(); const malo = c.shift(); setCola(c);
-        toast('No se pudo guardar: ' + err.message);
-        console.warn('registro descartado', malo, err);
-      }
       // Sin señal o error del servidor: queda en la cola y se reintenta.
     } finally {
       enviando = false;
@@ -195,24 +238,44 @@
     }
   }
 
-  async function encolar(registros, fotos) {
+  async function encolar(registros, adjuntos, despues) {
     const autor = leer(CLAVE_AUTOR, '');
-    const item = {
-      id: uid(),
-      registros: registros.map((r) => ({ ...r, autor, client_id: uid() })),
-      fotos: fotos || {},
-    };
+    const item = { id: uid(), registros: registros.map((r) => ({ ...r, autor, client_id: uid() })), adjuntos: adjuntos || {} };
+    guardar(CLAVE_MIOS, [...mios(), ...item.registros.map((r) => r.client_id)].slice(-500));
     const c = cola(); c.push(item); setCola(c);
-    irInicio();
+    if (despues) despues(); else irInicio();
     toast(navigator.onLine ? 'Guardando…' : 'Guardado en el celular. Se envía cuando haya señal.');
     await enviarCola();
     if (!cola().length) toast('Guardado ✓');
     else if (navigator.onLine) toast('Quedó en el celular. Se reintenta solo.');
   }
 
-  window.addEventListener('online', enviarCola);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) enviarCola(); });
   setInterval(() => { if (cola().length) enviarCola(); }, 60000);
+
+  // ---------- Estado de cada galpón ----------
+  // Lo último de un tipo en un galpón, mirando también lo que espera señal en el celular.
+  function ultimo(gid, tipo) {
+    const pend = cola().flatMap((it) => it.registros);
+    return [...pend, ...(E.ultimos || []), ...(E.registros || [])]
+      .filter((r) => r.galpon_id === gid && r.tipo === tipo)
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))[0] || null;
+  }
+  // Cuándo toca la próxima aplicación de un galpón tratado con cronograma.
+  function proximaAplicacion(g) {
+    const cr = g.cronograma;
+    if (!cr || g.tratamiento !== 'tratado') return null;
+    const ult = ultimo(g.id, 'aplicacion');
+    const fecha = ult ? sumarDias(ult.fecha, cr.cada_dias) : (cr.desde || hoy());
+    return { fecha, faltan: difDias(fecha, hoy()), cr };
+  }
+  function avisoPendiente(g) {
+    const a = ultimo(g.id, 'aviso_vaciado');
+    if (!a) return null;
+    const v = ultimo(g.id, 'vaciado');
+    return v && v.fecha >= a.fecha ? null : a;
+  }
+  const textoDosis = (cr) => `${L.coma(cr.litros_producto)} L de BACTAR-P${cr.litros_agua ? ` + ${L.coma(cr.litros_agua)} L de agua` : ''}`;
 
   // ---------- Pantallas ----------
   let vista = 'inicio';
@@ -251,37 +314,13 @@
 
   function proximaRecorrida() {
     const dias = E.ensayo.dias_seguimiento || 15;
-    if (!E.ultima_recorrida) return { texto: 'Todavía no hay recorridas cargadas', detalle: 'Hacé la primera cuando arranque el ensayo.', toca: true };
-    const prox = sumarDias(E.ultima_recorrida, dias);
+    const ultimaPend = cola().flatMap((it) => it.registros).filter((r) => r.tipo === 'recorrida').map((r) => r.fecha).sort().pop();
+    const ult = [E.ultima_recorrida, ultimaPend].filter(Boolean).sort().pop();
+    if (!ult) return { texto: 'Todavía no hay recorridas cargadas', detalle: 'Hacé la primera cuando arranque el ensayo.', toca: true };
+    const prox = sumarDias(ult, dias);
     const faltan = difDias(prox, hoy());
-    if (faltan <= 0) return { texto: faltan === 0 ? 'Hoy toca recorrida' : 'Toca recorrida', detalle: `La última fue el ${fechaLinda(E.ultima_recorrida)}.`, toca: true };
-    return { texto: `Próxima recorrida: ${faltan === 1 ? 'mañana' : 'en ' + faltan + ' días'}`, detalle: `El ${fechaLinda(prox)}. La última fue el ${fechaLinda(E.ultima_recorrida)}.`, toca: false };
-  }
-
-  function resumen(r) {
-    const d = r.datos || {};
-    const mas = (n) => '+'.repeat(n);
-    const p = [];
-    if (d.nh3_ppm !== undefined) p.push(`amoníaco ${String(d.nh3_ppm).replace('.', ',')} ppm`);
-    if (d.olor) p.push(`olor ${mas(d.olor)}`);
-    if (d.costra) p.push(`costra ${d.costra}`);
-    if (d.moscas !== undefined) p.push(d.moscas ? `moscas ${mas(d.moscas)}` : 'sin moscas');
-    if (d.larvas !== undefined) p.push(d.larvas ? 'con larvas' : 'sin larvas');
-    if (d.litros_producto !== undefined) p.push(`${String(d.litros_producto).replace('.', ',')} L de producto`);
-    if (d.litros_agua !== undefined) p.push(`${String(d.litros_agua).replace('.', ',')} L de agua para aplicar`);
-    if (d.litros !== undefined) p.push(`${String(d.litros).replace('.', ',')} L`);
-    if (d.lectura_medidor !== undefined) p.push(`medidor ${d.lectura_medidor}`);
-    if (d.vaciado) p.push(`vaciado ${d.vaciado}`);
-    if (d.tiempo_descarga_h !== undefined) p.push(`descarga ${String(d.tiempo_descarga_h).replace('.', ',')} h`);
-    if (d.tiempo_limpieza_h !== undefined) p.push(`limpieza ${String(d.tiempo_limpieza_h).replace('.', ',')} h`);
-    if (d.floculos !== undefined) p.push(d.floculos ? 'con flóculos' : 'sin flóculos');
-    if (d.barro_cm !== undefined) p.push(`barro ${d.barro_cm} cm`);
-    if (d.muertos !== undefined) p.push(`${d.muertos} muertos`);
-    if (d.peso_promedio_kg !== undefined) p.push(`peso ${String(d.peso_promedio_kg).replace('.', ',')} kg`);
-    if (d.tratamientos) p.push(d.tratamientos);
-    if (d.texto) p.push(d.texto);
-    if (d.nota) p.push(d.nota);
-    return p.join(' · ');
+    if (faltan <= 0) return { texto: faltan === 0 ? 'Hoy toca recorrida' : 'Toca recorrida', detalle: `La última fue el ${fechaLinda(ult)}.`, toca: true };
+    return { texto: `Próxima recorrida: ${faltan === 1 ? 'mañana' : 'en ' + faltan + ' días'}`, detalle: `El ${fechaLinda(prox)}. La última fue el ${fechaLinda(ult)}.`, toca: false };
   }
 
   function waLink(texto) {
@@ -289,19 +328,40 @@
     return n ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : null;
   }
 
+  function estadoGalpon(g) {
+    const rec = ultimo(g.id, 'recorrida');
+    const pa = proximaAplicacion(g);
+    const ap = g.tratamiento === 'tratado' ? ultimo(g.id, 'aplicacion') : null;
+    const av = avisoPendiente(g);
+    const lineas = [];
+    lineas.push(rec ? `<p><b>Recorrida ${fechaCorta(rec.fecha)}:</b> ${esc(L.resumen('recorrida', { ...rec.datos, nota: undefined, audios: undefined }) || 'sin datos')}</p>` : '<p class="chico">Sin recorridas todavía.</p>');
+    if (g.tratamiento === 'tratado') {
+      if (pa) lineas.push(`<p class="${pa.faltan <= 0 ? 'toca' : ''}">${pa.faltan <= 0 ? 'Toca aplicar' : 'Próxima aplicación: ' + fechaCorta(pa.fecha)} · ${esc(textoDosis(pa.cr))}</p>`);
+      lineas.push(`<p class="chico">${ap ? 'Última aplicación: ' + fechaLinda(ap.fecha) : 'Sin aplicaciones cargadas.'}</p>`);
+    }
+    if (av) lineas.push(`<p class="toca">Aviso de vaciado: ${esc(L.resumen('aviso_vaciado', { fecha_prevista: av.datos.fecha_prevista, hora: av.datos.hora }))}</p>`);
+    return `<div class="galpon-estado"><div class="cab"><b>${esc(g.nombre)}</b>${etiquetaGalpon(g)}</div>${lineas.join('')}</div>`;
+  }
+
   function pintarInicio() {
     if (vista !== 'inicio' || !E) return;
     const pr = proximaRecorrida();
     const pend = cola();
-    const enCola = pend.flatMap((it) => it.registros.map((r, i) => ({ ...r, pendiente: true, nFotos: (it.fotos[i] || []).length })));
+    const enCola = pend.flatMap((it) => it.registros.map((r, i) => ({
+      ...r, pendiente: true,
+      nFotos: (it.adjuntos?.[i]?.fotos || it.fotos?.[i] || []).length,
+      nAudios: (it.adjuntos?.[i]?.audios || []).length,
+    })));
     const lista = [...enCola, ...E.registros].slice(0, 30);
+    const tocaAplicar = E.galpones.map((g) => ({ g, pa: proximaAplicacion(g) })).filter((x) => x.pa && x.pa.faltan <= 0);
     const wa = waLink(`Hola, soy ${leer(CLAVE_AUTOR, '')} (${E.ensayo.granja || E.ensayo.nombre}). `);
 
     app.innerHTML = `
       ${!E.ensayo.activo ? '<div class="aviso">Este ensayo ya terminó. Podés ver lo cargado, pero no cargar más.</div>' : ''}
-      <section class="tarjeta estado ${pr.toca ? 'toca' : ''}">
+      <section class="tarjeta estado ${pr.toca || tocaAplicar.length ? 'toca' : ''}">
         <p class="grande">${esc(pr.texto)}</p>
         <p class="chico">${esc(pr.detalle)}</p>
+        ${tocaAplicar.map(({ g, pa }) => `<p><b>Toca aplicar en ${esc(g.nombre)}:</b> ${esc(textoDosis(pa.cr))}</p>`).join('')}
         ${pend.length ? `<p class="aviso">${pend.length === 1 ? '1 carga espera' : pend.length + ' cargas esperan'} señal para enviarse. <button class="boton chico secundario" id="reintentar" type="button">Enviar ahora</button></p>` : ''}
       </section>
 
@@ -310,21 +370,23 @@
         <button class="accion destacada" data-tipo="recorrida" type="button">${icono('ojo')}<b>Recorrida</b><small>Amoníaco, olor, costra y moscas de todos los galpones</small></button>
         <button class="accion" data-tipo="aplicacion" type="button">${icono('gota')}<b>Aplicación</b><small>BACTAR-P y agua usada</small></button>
         <button class="accion" data-tipo="agua" type="button">${icono('canilla')}<b>Agua</b><small>Cada vez que se agrega</small></button>
-        <button class="accion" data-tipo="vaciado" type="button">${icono('flecha')}<b>Vaciado</b><small>Descarga, limpieza y barro</small></button>
-        <button class="accion" data-tipo="sanidad" type="button">${icono('cruz')}<b>Sanidad</b><small>Mortandad, tratamientos y peso</small></button>
-        <button class="accion" data-tipo="nota" type="button">${icono('camara')}<b>Nota o foto</b><small>Lo que veas necesario</small></button>
+        <button class="accion media" data-tipo="aviso_vaciado" type="button">${icono('alarma')}<b>Voy a vaciar</b><small>Avisanos antes de vaciar</small></button>
+        <button class="accion" data-tipo="vaciado" type="button">${icono('flecha')}<b>Terminé de vaciar</b><small>Descarga, limpieza y barro</small></button>
+        <button class="accion" data-tipo="muestra" type="button">${icono('frasco')}<b>Muestra</b><small>Si sacaron una muestra de purín</small></button>
+        <button class="accion" data-tipo="sanidad" type="button">${icono('cruz')}<b>Sanidad</b><small>Mortandad, problemas y peso</small></button>
+        <button class="accion" data-tipo="nota" type="button">${icono('micro')}<b>Nota, foto o audio</b><small>Lo que veas necesario</small></button>
       </section>` : ''}
 
-      ${wa ? `<a class="boton wa" href="${esc(wa)}" target="_blank" rel="noopener">Mandar un video o avisar por WhatsApp</a>` : ''}
+      ${wa ? `<a class="boton wa" href="${esc(wa)}" target="_blank" rel="noopener">Mandar un video por WhatsApp</a>` : ''}
+
+      <section class="tarjeta">
+        <h2>Galpones del ensayo</h2>
+        <div class="galpones-estado">${E.galpones.map(estadoGalpon).join('')}</div>
+      </section>
 
       <section class="tarjeta">
         <h2>Últimas cargas</h2>
         ${lista.length ? `<ul class="historial">${lista.map(itemHistorial).join('')}</ul>` : '<p class="chico">Todavía no hay nada cargado.</p>'}
-      </section>
-
-      <section class="tarjeta">
-        <h3>Galpones del ensayo</h3>
-        <ul class="historial">${E.galpones.map((g) => `<li><div class="cab"><b>${esc(g.nombre)}</b><span class="etiqueta ${g.tratamiento}">${g.tratamiento === 'tratado' ? 'Con BACTAR-P' : 'Testigo'}</span></div></li>`).join('')}</ul>
       </section>`;
 
     app.querySelectorAll('.accion').forEach((b) => { b.onclick = () => abrirForm(b.dataset.tipo); });
@@ -334,21 +396,26 @@
 
   function itemHistorial(r) {
     const g = r.galpon_id ? galpon(r.galpon_id) : null;
-    const fotos = (r.datos?.fotos || []);
+    const fotos = r.datos?.fotos || [];
+    const audios = r.datos?.audios || [];
+    const esMio = r.client_id && mios().has(r.client_id);
+    const faltan = [r.nFotos ? `${r.nFotos} foto${r.nFotos > 1 ? 's' : ''}` : '', r.nAudios ? `${r.nAudios} audio${r.nAudios > 1 ? 's' : ''}` : ''].filter(Boolean).join(' y ');
     return `<li>
-      <div class="cab"><b>${esc(TIPOS[r.tipo]?.nombre || r.tipo)}${g ? ' · ' + esc(g.nombre) : ''}</b><span class="chico">${fechaLinda(r.fecha)}</span></div>
-      <p>${esc(resumen(r))}</p>
-      ${fotos.length ? `<div class="fotos">${fotos.map((p) => `<a href="${esc(fotoUrl(p))}" target="_blank" rel="noopener"><img src="${esc(fotoUrl(p))}" alt="Foto" loading="lazy"></a>`).join('')}</div>` : ''}
-      ${r.nFotos ? `<p class="chico">${r.nFotos} foto${r.nFotos > 1 ? 's' : ''} por enviar</p>` : ''}
+      <div class="cab"><b>${esc(L.TIPOS[r.tipo] || r.tipo)}${g ? ' · ' + esc(g.nombre) : ''}</b><span class="chico">${fechaLinda(r.fecha)}</span></div>
+      <p>${esc(L.resumen(r.tipo, { ...r.datos, audios: undefined }))}</p>
+      ${fotos.length ? `<div class="fotos">${fotos.map((p) => `<a href="${esc(archivoUrl(p))}" target="_blank" rel="noopener"><img src="${esc(archivoUrl(p))}" alt="Foto" loading="lazy"></a>`).join('')}</div>` : ''}
+      ${audios.map((p) => `<audio controls preload="none" src="${esc(archivoUrl(p))}"></audio>`).join('')}
+      ${faltan ? `<p class="chico">${faltan} por enviar</p>` : ''}
       <div class="cab">
         <span class="chico">${esc(r.autor || '')}</span>
-        ${r.pendiente ? '<span class="pendiente">Sin enviar</span>' : (E.ensayo.activo ? `<button class="borrar" type="button" data-borrar="${r.id}">Borrar</button>` : '')}
+        ${r.pendiente ? '<span class="pendiente">Sin enviar</span>' : (E.ensayo.activo && esMio ? `<button class="borrar" type="button" data-borrar="${r.id}" data-cid="${esc(r.client_id)}">Borrar</button>` : '')}
       </div>
     </li>`;
   }
 
   function confirmarBorrar(boton) {
     const id = Number(boton.dataset.borrar);
+    const cid = boton.dataset.cid;
     const caja = boton.parentElement;
     caja.innerHTML = `<span class="chico">¿Borrar esta carga?</span><span class="botonera" style="flex:0 0 auto"><button class="boton chico peligro" type="button">Sí, borrar</button><button class="boton chico secundario" type="button">No</button></span>`;
     const [si, no] = caja.querySelectorAll('button');
@@ -356,8 +423,10 @@
     si.onclick = async () => {
       si.disabled = true;
       try {
-        await api('POST', '/api/ensayo', { c: CODIGO, borrar: id });
+        await api('POST', '/api/ensayo', { c: CODIGO, borrar: id, client_id: cid });
         E.registros = E.registros.filter((r) => r.id !== id);
+        const fresco = await api('GET', '/api/ensayo?c=' + encodeURIComponent(CODIGO)).catch(() => null);
+        if (fresco) { E = fresco; guardar(CLAVE_CACHE, E); }
         toast('Borrado');
       } catch (err) { toast(err.message); }
       pintarInicio();
@@ -365,33 +434,67 @@
   }
 
   // ---------- Controles de formulario ----------
-  function ctrlOpciones(nombre, ops, valor) {
-    return `<div class="opciones" data-campo="${nombre}" role="group">${ops.map(([v, t]) =>
+  // modo: '' (tocar de nuevo desmarca), 'fijo' (siempre queda uno elegido), 'multi' (varios)
+  function ctrlOpciones(nombre, ops, valor, modo) {
+    return `<div class="opciones" data-campo="${nombre}" data-modo="${modo || ''}" role="group">${ops.map(([v, t]) =>
       `<button type="button" data-v="${esc(v)}" aria-pressed="${String(valor) === String(v)}">${esc(t)}</button>`).join('')}</div>`;
   }
-  function activarOpciones(raiz) {
+  function activarOpciones(raiz, alCambiar) {
     raiz.querySelectorAll('.opciones').forEach((g) => {
+      const modo = g.dataset.modo;
       g.querySelectorAll('button').forEach((b) => {
         b.onclick = () => {
           const ya = b.getAttribute('aria-pressed') === 'true';
-          g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
-          if (!ya) b.setAttribute('aria-pressed', 'true'); // tocar de nuevo deselecciona
+          if (modo === 'multi') b.setAttribute('aria-pressed', String(!ya));
+          else {
+            if (ya && modo === 'fijo') return;
+            g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+            if (!ya) b.setAttribute('aria-pressed', 'true');
+          }
+          g.dispatchEvent(new CustomEvent('cambio'));
+          if (alCambiar) alCambiar(g.dataset.campo);
         };
       });
     });
   }
   const valorOpciones = (raiz, nombre) => raiz.querySelector(`.opciones[data-campo="${nombre}"] [aria-pressed=true]`)?.dataset.v;
+  const valoresMulti = (raiz, nombre) => [...raiz.querySelectorAll(`.opciones[data-campo="${nombre}"] [aria-pressed=true]`)].map((b) => b.dataset.v);
 
-  function ctrlNumero(id, etiqueta, unidad, ayuda) {
+  function ctrlNumero(id, etiqueta, unidad, ayuda, grande) {
     return `<label class="campo"><span>${esc(etiqueta)}</span>${ayuda ? `<small>${esc(ayuda)}</small>` : ''}
-      <div class="entrada"><input type="text" inputmode="decimal" id="${id}" autocomplete="off"><em>${esc(unidad || '')}</em></div></label>`;
+      <div class="entrada${grande ? ' grande' : ''}"><input type="text" inputmode="decimal" id="${id}" autocomplete="off"><em>${esc(unidad || '')}</em></div></label>`;
   }
   const leerNumero = (el) => { const v = el?.value.trim().replace(',', '.'); if (!v) return undefined; const n = Number(v); return Number.isFinite(n) ? n : NaN; };
+
+  // Botones con cantidades frecuentes y "Otro" para escribir.
+  function ctrlRapido(c) {
+    const ops = c.ops.map((v) => [v, L.coma(v)]).concat([['otro', c.otro || 'Otro']]);
+    return `<div class="campo"><span>${esc(c.l)}</span>${c.a ? `<small>${esc(c.a)}</small>` : ''}
+      ${ctrlOpciones(c.k, ops, '')}
+      <div class="entrada otro-valor" id="otro-${c.k}" hidden><input type="text" inputmode="decimal" id="c-${c.k}" autocomplete="off" placeholder="Escribí la cantidad"><em>${esc(c.u || '')}</em></div></div>`;
+  }
+  function activarRapidos(raiz) {
+    raiz.querySelectorAll('.opciones').forEach((g) => {
+      const caja = document.getElementById('otro-' + g.dataset.campo);
+      if (!caja) return;
+      g.addEventListener('cambio', () => {
+        const otro = valorOpciones(raiz, g.dataset.campo) === 'otro';
+        caja.hidden = !otro;
+        if (otro) caja.querySelector('input').focus();
+      });
+    });
+  }
+  function leerRapido(raiz, k) {
+    const v = valorOpciones(raiz, k);
+    if (v === undefined) return undefined;
+    if (v === 'otro') return leerNumero(document.getElementById('c-' + k));
+    return Number(v);
+  }
 
   function ctrlFotos(id) {
     return `<div class="campo"><span>Fotos</span>
       <div class="fotos" id="${id}-lista"></div>
-      <label class="subir-foto">${icono('camara').replace('<svg', '<svg width="22" height="22"')} Sacar o elegir fotos<input type="file" accept="image/*" multiple id="${id}"></label>
+      <label class="subir-foto">${icono('camara', 22)} Sacar o elegir fotos<input type="file" accept="image/*" multiple id="${id}"></label>
       <small>Los videos mandalos por WhatsApp.</small></div>`;
   }
   function activarFotos(id, almacen) {
@@ -411,79 +514,262 @@
     };
   }
 
-  function cabeceraForm(tipo, ayuda) {
-    return `<button class="volver" type="button" id="volver">← Volver</button>
-      <h2>${esc(TIPOS[tipo].nombre)}</h2>
-      ${ayuda ? `<p class="chico">${esc(ayuda)}</p>` : ''}
-      <label class="campo"><span>Fecha</span><input type="date" id="fecha" value="${hoy()}" max="${hoy()}"></label>`;
+  // Nota de voz: graba con el micrófono del celular, hasta 2 minutos por audio.
+  const PUEDE_GRABAR = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+  let grabacionActiva = null;
+  function ctrlVoz(id) {
+    if (!PUEDE_GRABAR) return '';
+    return `<div class="campo voz"><span>Nota de voz</span><small>En vez de escribir, contalo en un audio.</small>
+      <div class="lista" id="${id}-lista"></div>
+      <button type="button" class="grabar" id="${id}"><span class="punto"></span><span class="txt">Grabar audio</span></button></div>`;
   }
+  function activarVoz(id, almacen) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    const lista = document.getElementById(id + '-lista');
+    const txt = btn.querySelector('.txt');
+    const pintar = () => {
+      lista.innerHTML = almacen.map((a, i) => `<div class="item"><audio controls src="${a.d}"></audio><button type="button" data-i="${i}" aria-label="Borrar audio">×</button></div>`).join('');
+      lista.querySelectorAll('button').forEach((b) => { b.onclick = () => { almacen.splice(Number(b.dataset.i), 1); pintar(); }; });
+    };
+    let rec = null, reloj = null, corte = null;
+    btn.onclick = async () => {
+      if (rec && rec.state === 'recording') { rec.stop(); return; }
+      if (grabacionActiva) { toast('Ya hay un audio grabándose.'); return; }
+      if (almacen.length >= 4) { toast('Hasta 4 audios por carga'); return; }
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch { toast('No se pudo usar el micrófono. Revisá el permiso del navegador.'); return; }
+      const tipo = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
+        .find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+      try { rec = new MediaRecorder(stream, { ...(tipo ? { mimeType: tipo } : {}), audioBitsPerSecond: 32000 }); }
+      catch { rec = new MediaRecorder(stream); }
+      const trozos = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        clearInterval(reloj); clearTimeout(corte); grabacionActiva = null;
+        btn.classList.remove('activa'); txt.textContent = 'Grabar otro audio';
+        const blob = new Blob(trozos, { type: rec.mimeType || tipo || 'audio/webm' });
+        if (blob.size < 200) { toast('El audio quedó vacío. Probá de nuevo.'); return; }
+        if (blob.size > 2.8e6) { toast('El audio es muy largo.'); return; }
+        almacen.push({ d: await blobADataURL(blob), t: blob.type });
+        pintar();
+      };
+      rec.start(1000);
+      grabacionActiva = rec;
+      const t0 = Date.now();
+      btn.classList.add('activa');
+      const tic = () => { const s = Math.floor((Date.now() - t0) / 1000); txt.textContent = `Grabando ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · tocá para terminar`; };
+      tic(); reloj = setInterval(tic, 500);
+      corte = setTimeout(() => { if (rec.state === 'recording') rec.stop(); }, 120000);
+    };
+  }
+  // Si todavía graba al guardar, espera a que el audio termine de armarse.
+  function cortarGrabacion() {
+    return new Promise((ok) => {
+      const r = grabacionActiva;
+      if (!r || r.state !== 'recording') return ok();
+      const antes = r.onstop;
+      r.onstop = async (e) => { await antes(e); ok(); };
+      r.stop();
+    });
+  }
+
+  function cabeceraForm(tipo, ayuda, sinFecha) {
+    return `<button class="volver" type="button" id="volver">← Volver</button>
+      <h2>${esc(tipo === 'aviso_vaciado' ? 'Voy a vaciar' : tipo === 'vaciado' ? 'Terminé de vaciar' : L.TIPOS[tipo])}</h2>
+      ${ayuda ? `<p class="chico">${esc(ayuda)}</p>` : ''}
+      ${sinFecha ? '' : `<label class="campo"><span>Fecha</span><input type="date" id="fecha" value="${hoy()}" max="${hoy()}"></label>`}`;
+  }
+
+  function ctrlCampo(c) {
+    switch (c.t) {
+      case 'opc': return `<div class="campo"><span>${esc(c.l)}</span>${c.a ? `<small>${esc(c.a)}</small>` : ''}${ctrlOpciones(c.k, c.ops, '')}</div>`;
+      case 'multi': return `<div class="campo"><span>${esc(c.l)}</span>${c.a ? `<small>${esc(c.a)}</small>` : ''}${ctrlOpciones(c.k, c.ops, '', 'multi')}</div>`;
+      case 'sino': return `<div class="campo"><span>${esc(c.l)}</span>${ctrlOpciones(c.k, [['si', 'Sí'], ['no', 'No']], '')}</div>`;
+      case 'rapido': return ctrlRapido(c);
+      case 'texto': return `<label class="campo"><span>${esc(c.l)}</span><input type="text" id="c-${c.k}" maxlength="${c.max || 1000}" placeholder="${esc(c.ph || '')}"></label>`;
+      case 'area': return `<label class="campo"><span>${esc(c.l)}</span><textarea id="c-${c.k}" maxlength="2000"></textarea></label>`;
+      case 'fecha': return `<label class="campo"><span>${esc(c.l)}</span><input type="date" id="c-${c.k}" value="${hoy()}" min="${hoy()}"></label>`;
+      default: return ctrlNumero('c-' + c.k, c.l, c.u, c.a);
+    }
+  }
+  // Lee los campos; devuelve { datos } o { error, el }.
+  function leerCampos(raiz, campos) {
+    const datos = {};
+    for (const c of campos) {
+      if (c.t === 'opc' || c.t === 'sino') { const v = valorOpciones(raiz, c.k); if (v) datos[c.k] = v; continue; }
+      if (c.t === 'multi') { const v = valoresMulti(raiz, c.k); if (v.length) datos[c.k] = v; continue; }
+      if (c.t === 'texto' || c.t === 'area' || c.t === 'fecha') { const v = document.getElementById('c-' + c.k).value.trim(); if (v) datos[c.k] = v; continue; }
+      const n = c.t === 'rapido' ? leerRapido(raiz, c.k) : leerNumero(document.getElementById('c-' + c.k));
+      if (Number.isNaN(n)) return { error: `Revisá "${c.l}": tiene que ser un número.`, el: document.getElementById('c-' + c.k) };
+      if (n !== undefined) datos[c.k] = n;
+    }
+    return { datos };
+  }
+  const extras = (id) => `${ctrlVoz('voz-' + id)}${ctrlFotos('fotos-' + id)}`;
+  function mostrarError(msg, el) {
+    const b = document.getElementById('guardar'); if (b) b.disabled = false;
+    const err = document.getElementById('error'); if (!err) return;
+    err.textContent = msg; err.hidden = false;
+    if (el) el.focus(); else err.scrollIntoView({ block: 'center' });
+  }
+  // Evita que un doble toque guarde dos veces.
+  function bloquear(id) { const b = document.getElementById(id || 'guardar'); if (!b || b.disabled) return false; b.disabled = true; return true; }
+  const adjuntosDe = (fotos, audios) => (fotos.length || audios.length ? { 0: { fotos: [...fotos], audios: [...audios] } } : {});
+  const alVolver = () => { cortarGrabacion(); irInicio(); };
 
   function abrirForm(tipo) {
     if (!leer(CLAVE_AUTOR, '')) return pedirNombre(() => abrirForm(tipo));
     vista = 'form';
     window.scrollTo(0, 0);
     if (tipo === 'recorrida') return formRecorrida();
+    if (tipo === 'aplicacion') return formAplicacion();
     const F = FORMS[tipo];
     const opcional = F.galpones === 'opcional';
-    const gs = E.galpones.filter((g) => F.galpones !== 'tratado' || g.tratamiento === 'tratado');
-    const fotos = [];
-    const avisoWa = F.aviso ? waLink(`Hola, en ${E.ensayo.granja || E.ensayo.nombre} vamos a vaciar las fosas del galpón `) : null;
+    const gs = E.galpones;
+    const conAdjuntos = tipo !== 'aviso_vaciado';
+    const fotos = [], audios = [];
 
     app.innerHTML = `<section class="tarjeta">
-      ${cabeceraForm(tipo, F.ayuda)}
-      ${avisoWa ? `<a class="boton wa" href="${esc(avisoWa)}" target="_blank" rel="noopener">Avisar el vaciado por WhatsApp</a>` : ''}
+      ${cabeceraForm(tipo, F.ayuda, F.sinFecha)}
       <div class="campo"><span>Galpón${opcional ? ' (si corresponde)' : ''}</span>
-        ${ctrlOpciones('galpon', gs.map((g) => [g.id, g.nombre]), gs.length === 1 && !opcional ? gs[0].id : '')}</div>
-      ${F.campos.map((c) => {
-        if (c.t === 'opc') return `<div class="campo"><span>${esc(c.l)}</span>${ctrlOpciones(c.k, c.ops, '')}</div>`;
-        if (c.t === 'sino') return `<div class="campo"><span>${esc(c.l)}</span>${ctrlOpciones(c.k, [['si', 'Sí'], ['no', 'No']], '')}</div>`;
-        if (c.t === 'texto') return `<label class="campo"><span>${esc(c.l)}</span><input type="text" id="c-${c.k}" maxlength="1000"></label>`;
-        if (c.t === 'area') return `<label class="campo"><span>${esc(c.l)}</span><textarea id="c-${c.k}" maxlength="2000"></textarea></label>`;
-        return ctrlNumero('c-' + c.k, c.l, c.u, c.a);
-      }).join('')}
-      ${tipo !== 'nota' ? `<label class="campo"><span>Comentario</span><input type="text" id="c-nota" maxlength="1000" placeholder="Opcional"></label>` : ''}
-      ${ctrlFotos('fotos')}
+        ${ctrlOpciones('galpon', gs.map((g) => [g.id, g.nombre]), gs.length === 1 && !opcional ? gs[0].id : '', opcional ? '' : 'fijo')}</div>
+      ${F.campos.map(ctrlCampo).join('')}
+      ${F.sinComentario ? '' : `<label class="campo"><span>Comentario</span><input type="text" id="c-nota" maxlength="1000" placeholder="Opcional"></label>`}
+      ${conAdjuntos ? extras('f') : ''}
+      <div class="aviso error" id="error" hidden></div>
+      <button class="boton" type="button" id="guardar">${esc(F.boton || 'Guardar')}</button>
+    </section>`;
+
+    activarOpciones(app);
+    activarRapidos(app);
+    if (conAdjuntos) { activarFotos('fotos-f', fotos); activarVoz('voz-f', audios); }
+    document.getElementById('volver').onclick = alVolver;
+    document.getElementById('guardar').onclick = async () => {
+      if (!bloquear()) return;
+      await cortarGrabacion();
+      const g = valorOpciones(app, 'galpon');
+      if (!g && !opcional) return mostrarError('Elegí el galpón.');
+      const r = leerCampos(app, F.campos);
+      if (r.error) return mostrarError(r.error, r.el);
+      const datos = r.datos;
+      const nota = document.getElementById('c-nota')?.value.trim();
+      if (nota) datos.nota = nota;
+      if (tipo === 'aviso_vaciado' && !datos.fecha_prevista) return mostrarError('Elegí qué día van a vaciar.');
+      if (!Object.keys(datos).length && !fotos.length && !audios.length) return mostrarError('No hay nada para guardar.');
+      const fecha = F.sinFecha ? hoy() : (document.getElementById('fecha').value || hoy());
+      const reg = { tipo, fecha, galpon_id: g ? Number(g) : null, datos };
+      if (tipo === 'aviso_vaciado') return encolar([reg], {}, () => avisoGuardado(reg));
+      encolar([reg], adjuntosDe(fotos, audios));
+    };
+  }
+
+  // Después de guardar el aviso: queda registrado; WhatsApp es solo para que nos enteremos en el momento.
+  function avisoGuardado(reg) {
+    vista = 'aviso';
+    const g = galpon(reg.galpon_id);
+    const cuando = `el ${fechaLinda(reg.datos.fecha_prevista)}${reg.datos.hora ? ' a las ' + reg.datos.hora : ''}`;
+    const wa = waLink(`Hola, soy ${leer(CLAVE_AUTOR, '')} (${E.ensayo.granja || E.ensayo.nombre}). Vamos a vaciar ${g ? g.nombre : 'un galpón'} ${cuando}.`);
+    app.innerHTML = `<section class="tarjeta estado">
+      <p class="grande">Aviso guardado ✓</p>
+      <p>Vacían ${esc(g ? g.nombre : '')} ${esc(cuando)}. El equipo de CRIZA lo ve en su pantalla.</p>
+      ${wa ? `<p class="chico">Si querés que nos enteremos ahora mismo, mandalo también por WhatsApp.</p>
+      <a class="boton wa" href="${esc(wa)}" target="_blank" rel="noopener">Avisar también por WhatsApp</a>` : ''}
+      <button class="boton secundario" type="button" id="listo">Listo</button>
+    </section>`;
+    window.scrollTo(0, 0);
+    document.getElementById('listo').onclick = irInicio;
+  }
+
+  function formAplicacion() {
+    const gs = E.galpones.filter((g) => g.tratamiento === 'tratado');
+    const campos = [
+      { k: 'litros_producto', t: 'num', l: 'Producto aplicado', u: 'litros' },
+      { k: 'litros_agua', t: 'num', l: 'Agua usada para aplicar', u: 'litros', a: 'Va aparte del agua que toman los animales.' },
+    ];
+    const fotos = [], audios = [];
+    app.innerHTML = `<section class="tarjeta">
+      ${cabeceraForm('aplicacion', 'Según el cronograma que les pasamos, respetando dosis y fechas.')}
+      <div class="campo"><span>Galpón</span>${ctrlOpciones('galpon', gs.map((g) => [g.id, g.nombre]), gs.length === 1 ? gs[0].id : '', 'fijo')}</div>
+      <div id="dinamico" class="campo"></div>
+      <div id="manual" class="campo" style="gap:14px">
+        ${campos.map(ctrlCampo).join('')}
+        <label class="campo"><span>Comentario</span><input type="text" id="c-nota" maxlength="1000" placeholder="Opcional"></label>
+        ${extras('a')}
+      </div>
       <div class="aviso error" id="error" hidden></div>
       <button class="boton" type="button" id="guardar">Guardar</button>
     </section>`;
 
-    activarOpciones(app);
-    activarFotos('fotos', fotos);
-    document.getElementById('volver').onclick = irInicio;
-    document.getElementById('guardar').onclick = () => {
-      const err = document.getElementById('error');
-      const g = valorOpciones(app, 'galpon');
-      if (!g && !opcional) { err.textContent = 'Elegí el galpón.'; err.hidden = false; return; }
-      const datos = {};
-      for (const c of F.campos) {
-        if (c.t === 'opc' || c.t === 'sino') { const v = valorOpciones(app, c.k); if (v) datos[c.k] = v; continue; }
-        const el = document.getElementById('c-' + c.k);
-        if (c.t === 'texto' || c.t === 'area') { if (el.value.trim()) datos[c.k] = el.value.trim(); continue; }
-        const n = leerNumero(el);
-        if (Number.isNaN(n)) { err.textContent = `Revisá "${c.l}": tiene que ser un número.`; err.hidden = false; el.focus(); return; }
-        if (n !== undefined) datos[c.k] = n;
+    const pintarDinamico = () => {
+      const g = galpon(Number(valorOpciones(app, 'galpon')));
+      const caja = document.getElementById('dinamico');
+      const manual = document.getElementById('manual');
+      const guardarBtn = document.getElementById('guardar');
+      if (!g) { caja.innerHTML = ''; manual.hidden = false; guardarBtn.hidden = false; return; }
+      const rec = ultimo(g.id, 'recorrida');
+      const costra = rec?.datos?.costra;
+      const pa = proximaAplicacion(g);
+      caja.innerHTML = `
+        ${costra === 'media' || costra === 'alta' ? `<p class="aviso">La última recorrida marcó costra ${esc(costra)} en ${esc(g.nombre)}: aplicá con abundante agua.</p>` : ''}
+        ${pa ? `<div class="dosis">
+          <p class="chico">${pa.faltan <= 0 ? 'Hoy toca' : 'Próxima aplicación: ' + esc(fechaLinda(pa.fecha))}</p>
+          <p class="grande">${esc(textoDosis(pa.cr))}</p>
+          <button class="boton" type="button" id="aplique">Apliqué esto</button>
+          <button class="boton chico secundario" type="button" id="otra">Apliqué otra cantidad</button>
+        </div>` : ''}`;
+      manual.hidden = !!pa; guardarBtn.hidden = !!pa;
+      if (pa) {
+        document.getElementById('aplique').onclick = () => {
+          if (!bloquear('aplique')) return;
+          const datos = { litros_producto: pa.cr.litros_producto, segun_cronograma: true };
+          if (pa.cr.litros_agua) datos.litros_agua = pa.cr.litros_agua;
+          encolar([{ tipo: 'aplicacion', fecha: document.getElementById('fecha').value || hoy(), galpon_id: g.id, datos }]);
+        };
+        document.getElementById('otra').onclick = () => {
+          manual.hidden = false; guardarBtn.hidden = false;
+          document.getElementById('aplique').hidden = true;
+          document.getElementById('otra').hidden = true;
+          document.getElementById('c-litros_producto').value = L.coma(pa.cr.litros_producto);
+          document.getElementById('c-litros_agua').value = L.coma(pa.cr.litros_agua ?? '');
+          document.getElementById('c-litros_producto').focus();
+        };
       }
-      const nota = document.getElementById('c-nota')?.value.trim();
-      if (nota) datos.nota = nota;
-      if (!Object.keys(datos).length && !fotos.length) { err.textContent = 'No hay nada para guardar.'; err.hidden = false; return; }
-      const reg = { tipo, fecha: document.getElementById('fecha').value || hoy(), galpon_id: g ? Number(g) : null, datos };
-      encolar([reg], fotos.length ? { 0: fotos } : {});
+    };
+    activarOpciones(app, (campo) => { if (campo === 'galpon') pintarDinamico(); });
+    activarFotos('fotos-a', fotos); activarVoz('voz-a', audios);
+    pintarDinamico();
+    document.getElementById('volver').onclick = alVolver;
+    document.getElementById('guardar').onclick = async () => {
+      if (!bloquear()) return;
+      await cortarGrabacion();
+      const g = valorOpciones(app, 'galpon');
+      if (!g) return mostrarError('Elegí el galpón.');
+      const r = leerCampos(app, campos);
+      if (r.error) return mostrarError(r.error, r.el);
+      const nota = document.getElementById('c-nota').value.trim();
+      if (nota) r.datos.nota = nota;
+      if (!Object.keys(r.datos).length && !fotos.length && !audios.length) return mostrarError('No hay nada para guardar.');
+      encolar([{ tipo: 'aplicacion', fecha: document.getElementById('fecha').value || hoy(), galpon_id: Number(g), datos: r.datos }], adjuntosDe(fotos, audios));
     };
   }
 
   function formRecorrida() {
-    const fotos = {};
-    E.galpones.forEach((g) => { fotos[g.id] = []; });
+    const fotos = {}, audios = {};
+    E.galpones.forEach((g) => { fotos[g.id] = []; audios[g.id] = []; });
     app.innerHTML = `<section class="tarjeta">
       ${cabeceraForm('recorrida', `Cada ${E.ensayo.dias_seguimiento || 15} días y cuando veas necesario registrar algo. Completá lo que puedas, no hace falta todo.`)}
       ${E.galpones.map((g) => `
         <div class="galpon-bloque" data-g="${g.id}">
-          <header><h3>${esc(g.nombre)}</h3><span class="etiqueta ${g.tratamiento}">${g.tratamiento === 'tratado' ? 'Con BACTAR-P' : 'Testigo'}</span></header>
-          ${ctrlNumero('nh3-' + g.id, 'Amoníaco en el aire', 'ppm', 'Con el medidor, a la altura de los animales.')}
-          <div class="campo"><span>Olor</span>${ctrlOpciones('olor-' + g.id, [[1, '+'], [2, '++'], [3, '+++']], '')}</div>
+          <header><h3>${esc(g.nombre)}</h3>${etiquetaGalpon(g)}</header>
+          ${ctrlNumero('nh3-' + g.id, 'Amoníaco en el aire', 'ppm', 'El número que marca el medidor, a la altura de los animales.', true)}
+          <div class="campo"><span>Olor</span>${ctrlOpciones('olor-' + g.id, L.OLOR.map((t, i) => [i, t]), '')}</div>
           <div class="campo"><span>Costra en la fosa</span>${ctrlOpciones('costra-' + g.id, [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']], '')}</div>
-          <div class="campo"><span>Moscas</span>${ctrlOpciones('moscas-' + g.id, [[0, 'No hay'], [1, '+'], [2, '++'], [3, '+++']], '')}</div>
+          <div class="campo"><span>Moscas</span>${ctrlOpciones('moscas-' + g.id, L.MOSCAS.map((t, i) => [i, t]), '')}</div>
           <div class="campo"><span>¿Hay larvas?</span>${ctrlOpciones('larvas-' + g.id, [['si', 'Sí'], ['no', 'No']], '')}</div>
+          ${ctrlVoz('voz-' + g.id)}
           <label class="campo"><span>Comentario</span><input type="text" id="nota-${g.id}" maxlength="1000" placeholder="Opcional"></label>
           ${ctrlFotos('fotos-' + g.id)}
         </div>`).join('')}
@@ -492,34 +778,37 @@
     </section>`;
 
     activarOpciones(app);
-    E.galpones.forEach((g) => activarFotos('fotos-' + g.id, fotos[g.id]));
-    document.getElementById('volver').onclick = irInicio;
-    document.getElementById('guardar').onclick = () => {
-      const err = document.getElementById('error');
+    E.galpones.forEach((g) => { activarFotos('fotos-' + g.id, fotos[g.id]); activarVoz('voz-' + g.id, audios[g.id]); });
+    document.getElementById('volver').onclick = alVolver;
+    document.getElementById('guardar').onclick = async () => {
+      if (!bloquear()) return;
+      await cortarGrabacion();
       const fecha = document.getElementById('fecha').value || hoy();
-      const registros = []; const fotosPorIndice = {};
+      const registros = []; const adjuntos = {};
       for (const g of E.galpones) {
         const datos = {};
-        const nh3 = leerNumero(document.getElementById('nh3-' + g.id));
-        if (Number.isNaN(nh3)) { err.textContent = `Revisá el amoníaco de ${g.nombre}: tiene que ser un número.`; err.hidden = false; return; }
+        const el = document.getElementById('nh3-' + g.id);
+        const nh3 = leerNumero(el);
+        if (Number.isNaN(nh3)) return mostrarError(`Revisá el amoníaco de ${g.nombre}: tiene que ser un número.`, el);
         if (nh3 !== undefined) datos.nh3_ppm = nh3;
-        const olor = valorOpciones(app, 'olor-' + g.id); if (olor) datos.olor = Number(olor);
+        const olor = valorOpciones(app, 'olor-' + g.id); if (olor !== undefined) datos.olor = Number(olor);
         const costra = valorOpciones(app, 'costra-' + g.id); if (costra) datos.costra = costra;
         const moscas = valorOpciones(app, 'moscas-' + g.id); if (moscas !== undefined) datos.moscas = Number(moscas);
         const larvas = valorOpciones(app, 'larvas-' + g.id); if (larvas) datos.larvas = larvas;
         const nota = document.getElementById('nota-' + g.id).value.trim(); if (nota) datos.nota = nota;
-        if (Object.keys(datos).length || fotos[g.id].length) {
-          if (fotos[g.id].length) fotosPorIndice[registros.length] = fotos[g.id];
+        if (Object.keys(datos).length || fotos[g.id].length || audios[g.id].length) {
+          if (fotos[g.id].length || audios[g.id].length) adjuntos[registros.length] = { fotos: fotos[g.id], audios: audios[g.id] };
           registros.push({ tipo: 'recorrida', fecha, galpon_id: g.id, datos });
         }
       }
-      if (!registros.length) { err.textContent = 'No hay nada para guardar.'; err.hidden = false; return; }
-      encolar(registros, fotosPorIndice);
+      if (!registros.length) return mostrarError('No hay nada para guardar.');
+      encolar(registros, adjuntos);
     };
   }
 
   // ---------- Arranque ----------
   async function iniciar() {
+    pintarSenal();
     if (!/^[a-z0-9]{8,32}$/.test(CODIGO)) {
       app.innerHTML = '<div class="aviso error">Este link no es válido. Pedile al equipo de CRIZA el link del ensayo.</div>';
       document.getElementById('titulo').textContent = 'Seguimiento del ensayo';
@@ -527,9 +816,9 @@
     }
     try {
       E = await api('GET', '/api/ensayo?c=' + encodeURIComponent(CODIGO));
-      guardar('criza_ensayo_cache_' + CODIGO, E);
+      guardar(CLAVE_CACHE, E);
     } catch (err) {
-      E = leer('criza_ensayo_cache_' + CODIGO, null);
+      E = leer(CLAVE_CACHE, null);
       if (!E) {
         app.innerHTML = `<div class="aviso error">${esc(err.status === 404 ? err.message : 'No hay conexión y este celular todavía no tiene el ensayo guardado. Probá de nuevo cuando haya señal.')}</div>`;
         document.getElementById('titulo').textContent = 'Seguimiento del ensayo';
@@ -537,6 +826,7 @@
       }
       toast('Sin señal: mostrando lo último guardado');
     }
+    E.ultimos = E.ultimos || [];
     document.getElementById('titulo').textContent = E.ensayo.nombre;
     document.getElementById('subtitulo').textContent = [E.ensayo.granja, E.ensayo.producto].filter(Boolean).join(' · ');
     document.title = E.ensayo.nombre + ' | Seguimiento';

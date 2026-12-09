@@ -26,6 +26,14 @@
   .visor img { max-width: 100%; max-height: 100%; border-radius: 8px; }
   .tratado-col { color: var(--verde-oscuro); }
   .testigo-col { color: var(--suave); }
+  .avisos-vaciado { border-left: 6px solid var(--aviso); background: var(--aviso-fondo); }
+  .crono { display: grid; grid-template-columns: 1.2fr repeat(4, minmax(110px, 1fr)) auto; gap: 8px; align-items: end; }
+  .crono b { align-self: center; color: var(--tinta); }
+  .crono label span { font-size: 13px; color: var(--suave); }
+  .crono input { min-height: 44px; font-size: 16px; padding: 8px 10px; }
+  @media (max-width: 760px) { .crono { grid-template-columns: repeat(2, minmax(0, 1fr)); } .crono b { grid-column: 1 / -1; } }
+  td audio { width: 220px; height: 36px; }
+  .badge { display: inline-block; background: var(--aviso); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -42,6 +50,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="visor" id="visor" hidden><img alt="Foto del ensayo"></div>
 
+<script src="/ensayo/etiquetas.js"></script>
 <script>
 (() => {
   'use strict';
@@ -54,7 +63,8 @@
   const fechaLinda = (iso) => { if (!iso) return '—'; const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; };
   const hoy = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
   const coma = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
-  const TIPOS = { recorrida: 'Recorrida', aplicacion: 'Aplicación', agua: 'Agua', vaciado: 'Vaciado y limpieza', sanidad: 'Sanidad', nota: 'Nota o foto' };
+  const L = window.ENSAYO_ETIQUETAS;
+  const TIPOS = L.TIPOS;
 
   function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3000); }
 
@@ -70,21 +80,37 @@
     return j;
   }
 
-  // Las fotos son privadas: se piden con la clave y se muestran como blob local.
-  const cacheFotos = new Map();
+  // Fotos y audios son privados: se piden con la clave y se muestran como blob local.
+  const cacheArchivos = new Map();
+  async function archivoLocal(p) {
+    if (!cacheArchivos.has(p)) {
+      const r = await fetch('/api/archivo?p=' + encodeURIComponent(p), { headers: { 'x-equipo-key': clave } });
+      if (!r.ok) return null;
+      cacheArchivos.set(p, URL.createObjectURL(await r.blob()));
+    }
+    return cacheArchivos.get(p);
+  }
   async function cargarFotos(raiz) {
     for (const img of raiz.querySelectorAll('img[data-foto]')) {
-      const p = img.dataset.foto;
       try {
-        if (!cacheFotos.has(p)) {
-          const r = await fetch('/api/foto?p=' + encodeURIComponent(p), { headers: { 'x-equipo-key': clave } });
-          if (!r.ok) continue;
-          cacheFotos.set(p, URL.createObjectURL(await r.blob()));
-        }
-        img.src = cacheFotos.get(p);
+        const u = await archivoLocal(img.dataset.foto);
+        if (!u) continue;
+        img.src = u;
         img.onclick = () => { const v = document.getElementById('visor'); v.querySelector('img').src = img.src; v.hidden = false; };
       } catch {}
     }
+    // Los audios se bajan recién cuando alguien toca "Escuchar".
+    raiz.querySelectorAll('button[data-audio]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true; b.textContent = 'Cargando…';
+        try {
+          const u = await archivoLocal(b.dataset.audio);
+          if (!u) throw new Error();
+          const a = document.createElement('audio');
+          a.controls = true; a.src = u; b.replaceWith(a); a.play().catch(() => {});
+        } catch { b.disabled = false; b.textContent = 'No se pudo cargar'; }
+      };
+    });
   }
   document.getElementById('visor').onclick = (e) => { e.currentTarget.hidden = true; };
 
@@ -130,6 +156,7 @@
           <div class="cab-detalle"><h3>${esc(e.nombre)}</h3>${e.activo ? '<span class="etiqueta tratado">En curso</span>' : '<span class="etiqueta testigo">Cerrado</span>'}</div>
           <p class="chico">${esc(e.granja || '')}${e.granja ? ' · ' : ''}${e.galpones} galpones · inicio ${fechaLinda(e.fecha_inicio)}</p>
           <p>${e.registros} cargas · última ${fechaLinda(e.ultima_carga)}</p>
+          ${e.avisos_pendientes ? `<p><span class="badge">${e.avisos_pendientes === 1 ? '1 aviso de vaciado' : e.avisos_pendientes + ' avisos de vaciado'}</span></p>` : ''}
         </button>`).join('')}</div>` : '<p class="chico">Todavía no hay ensayos. Creá el primero.</p>'}`;
     document.getElementById('nuevo').onclick = nuevo;
     app.querySelectorAll('.ensayo-card').forEach((b) => { b.onclick = () => detalle(Number(b.dataset.id)); });
@@ -195,40 +222,27 @@
     catch (e) { app.innerHTML = `<div class="aviso error">${esc(e.message)}</div>`; }
   }
 
-  function textoDatos(d) {
-    const mas = (n) => '+'.repeat(n);
-    const p = [];
-    if (d.nh3_ppm !== undefined) p.push(`NH₃ ${coma(d.nh3_ppm)} ppm`);
-    if (d.olor) p.push(`olor ${mas(d.olor)}`);
-    if (d.costra) p.push(`costra ${d.costra}`);
-    if (d.moscas !== undefined) p.push(d.moscas ? `moscas ${mas(d.moscas)}` : 'sin moscas');
-    if (d.larvas !== undefined) p.push(d.larvas ? 'con larvas' : 'sin larvas');
-    if (d.litros_producto !== undefined) p.push(`${coma(d.litros_producto)} L producto`);
-    if (d.litros_agua !== undefined) p.push(`${coma(d.litros_agua)} L agua de aplicación`);
-    if (d.litros !== undefined) p.push(`${coma(d.litros)} L agregados`);
-    if (d.lectura_medidor !== undefined) p.push(`medidor ${coma(d.lectura_medidor)}`);
-    if (d.vaciado) p.push(`vaciado ${d.vaciado}`);
-    if (d.tiempo_descarga_h !== undefined) p.push(`descarga ${coma(d.tiempo_descarga_h)} h`);
-    if (d.tiempo_limpieza_h !== undefined) p.push(`limpieza ${coma(d.tiempo_limpieza_h)} h`);
-    if (d.floculos !== undefined) p.push(d.floculos ? 'con flóculos' : 'sin flóculos');
-    if (d.barro_cm !== undefined) p.push(`barro ${coma(d.barro_cm)} cm`);
-    if (d.muertos !== undefined) p.push(`${d.muertos} muertos`);
-    if (d.peso_promedio_kg !== undefined) p.push(`peso ${coma(d.peso_promedio_kg)} kg`);
-    if (d.tratamientos) p.push(d.tratamientos);
-    if (d.texto) p.push(d.texto);
-    if (d.nota) p.push(d.nota);
-    return p.join(' · ');
-  }
+  const textoDatos = (tipo, d) => L.resumen(tipo, { ...d, audios: undefined });
 
   // Columnas del CSV (se abre directo en Excel: separador ; y decimales con coma).
   const COLS = [
     ['fecha', 'Fecha'], ['galpon', 'Galpón'], ['tratamiento', 'Tratamiento'], ['tipo', 'Tipo'],
-    ['nh3_ppm', 'NH3 (ppm)'], ['olor', 'Olor (1-3)'], ['costra', 'Costra'], ['moscas', 'Moscas (0-3)'], ['larvas', 'Larvas'],
-    ['litros_producto', 'Producto (L)'], ['litros_agua', 'Agua de aplicación (L)'], ['litros', 'Agua agregada (L)'], ['lectura_medidor', 'Medidor'],
-    ['vaciado', 'Vaciado'], ['tiempo_descarga_h', 'Descarga (h)'], ['tiempo_limpieza_h', 'Limpieza de fosas (h)'], ['floculos', 'Flóculos'], ['barro_cm', 'Barro (cm)'],
-    ['muertos', 'Muertos'], ['tratamientos', 'Tratamientos'], ['peso_promedio_kg', 'Peso promedio (kg)'],
-    ['texto', 'Nota'], ['fotos', 'Fotos'], ['autor', 'Cargó'], ['creado_en', 'Cargado el'],
+    ['nh3_ppm', 'NH3 (ppm)'], ['olor', 'Olor'], ['costra', 'Costra'], ['moscas', 'Moscas'], ['larvas', 'Larvas'],
+    ['litros_producto', 'Producto (L)'], ['litros_agua', 'Agua de aplicación (L)'], ['segun_cronograma', 'Según cronograma'],
+    ['litros', 'Agua agregada (L)'], ['lectura_medidor', 'Medidor'], ['unidad_medidor', 'Unidad del medidor'],
+    ['fecha_prevista', 'Vaciado previsto'], ['hora', 'Hora prevista'],
+    ['vaciado', 'Vaciado'], ['tiempo_descarga', 'Descarga'], ['tiempo_limpieza', 'Limpieza de fosas'], ['obstrucciones', 'Obstrucciones'],
+    ['floculos', 'Flóculos'], ['barro', 'Barro'], ['momento', 'Muestra'],
+    ['muertos', 'Muertos'], ['problemas', 'Problemas sanitarios'], ['tratamientos', 'Tratamientos'], ['peso_promedio_kg', 'Peso promedio (kg)'],
+    ['texto', 'Nota'], ['fotos', 'Fotos'], ['audios', 'Audios'], ['autor', 'Cargó'], ['creado_en', 'Cargado el'],
   ];
+  // Valores guardados como código -> texto legible en la planilla.
+  const LEGIBLE = {
+    olor: (v) => L.OLOR[v], moscas: (v) => L.MOSCAS[v],
+    tiempo_descarga: (v) => L.TIEMPOS[v], tiempo_limpieza: (v) => L.TIEMPOS[v], barro: (v) => L.BARRO[v],
+    momento: (v) => L.MOMENTO[v], unidad_medidor: (v) => (v === 'm3' ? 'm³' : v),
+    problemas: (v) => v.map((x) => L.PROBLEMAS[x] || x).join(', '),
+  };
   function csv(D) {
     const gs = new Map(D.galpones.map((g) => [g.id, g]));
     const celda = (v) => {
@@ -244,10 +258,78 @@
       const cargado = r.creado_en ? new Date(r.creado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '';
       const base = { fecha: fechaLinda(r.fecha), galpon: g?.nombre || '', tratamiento: g ? (g.tratamiento === 'tratado' ? 'BACTAR-P' : 'testigo') : '',
         tipo: TIPOS[r.tipo] || r.tipo, autor: r.autor, creado_en: cargado,
-        fotos: (d.fotos || []).length || '', texto: [d.texto, d.nota].filter(Boolean).join(' · ') };
-      return COLS.map(([k]) => celda(k in base ? base[k] : d[k])).join(';');
+        fecha_prevista: d.fecha_prevista ? fechaLinda(d.fecha_prevista) : '',
+        fotos: (d.fotos || []).length || '', audios: (d.audios || []).length || '', texto: [d.texto, d.nota].filter(Boolean).join(' · ') };
+      return COLS.map(([k]) => {
+        if (k in base) return celda(base[k]);
+        const v = d[k];
+        return celda(v !== undefined && LEGIBLE[k] ? LEGIBLE[k](v) : v);
+      }).join(';');
     });
-    return '﻿' + [COLS.map((c) => c[1]).join(';'), ...filas].join('\r\n');
+    return '\ufeff' + [COLS.map((c) => c[1]).join(';'), ...filas].join('\r\n');
+  }
+
+  // Avisos de vaciado sin un vaciado cargado después en ese galpón.
+  function avisosPendientes(D) {
+    return D.galpones.map((g) => {
+      const delGalpon = D.registros.filter((r) => r.galpon_id === g.id);
+      const aviso = delGalpon.filter((r) => r.tipo === 'aviso_vaciado').pop();
+      if (!aviso) return null;
+      const despues = delGalpon.some((r) => r.tipo === 'vaciado' && r.id > aviso.id);
+      return despues ? null : { g, aviso };
+    }).filter(Boolean);
+  }
+
+  // Resumen para el cierre: lo arma la vista con lo cargado; lo mandamos nosotros.
+  function resumenCierre(D) {
+    const prom = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null);
+    const suma = (xs) => Math.round(xs.reduce((a, b) => a + b, 0) * 10) / 10;
+    const de = (ids, tipo) => D.registros.filter((r) => ids.includes(r.galpon_id) && r.tipo === tipo);
+    const num = (rs, k) => rs.map((r) => r.datos?.[k]).filter((v) => typeof v === 'number');
+    const fila = (nombre, ids, clase) => {
+      const rec = de(ids, 'recorrida');
+      const nh3 = num(rec, 'nh3_ppm');
+      const olor = num(rec, 'olor');
+      const ap = de(ids, 'aplicacion');
+      const vac = de(ids, 'vaciado');
+      const san = de(ids, 'sanidad');
+      const probs = {};
+      san.forEach((r) => (r.datos?.problemas || []).forEach((x) => { probs[x] = (probs[x] || 0) + 1; }));
+      return { nombre, clase,
+        recorridas: new Set(rec.map((r) => r.fecha)).size,
+        nh3_prom: prom(nh3), nh3_ult: nh3.length ? nh3[nh3.length - 1] : null,
+        olor_prom: prom(olor),
+        aplicaciones: ap.length, producto: suma(num(ap, 'litros_producto')),
+        agua: suma(num(de(ids, 'agua'), 'litros')),
+        vaciados: vac.length, obstrucciones: vac.filter((r) => r.datos?.obstrucciones === true).length,
+        muestras: de(ids, 'muestra').length,
+        muertos: suma(num(san, 'muertos')),
+        problemas: Object.entries(probs).map(([k, n]) => `${L.PROBLEMAS[k] || k} (${n})`).join(', '),
+      };
+    };
+    const filas = D.galpones.map((g) => fila(g.nombre, [g.id], g.tratamiento));
+    const ids = (t) => D.galpones.filter((g) => g.tratamiento === t).map((g) => g.id);
+    if (D.galpones.length > 2) {
+      filas.push(fila('Total BACTAR-P', ids('tratado'), 'tratado total'));
+      filas.push(fila('Total testigo', ids('testigo'), 'testigo total'));
+    }
+    return filas;
+  }
+  const COLS_RESUMEN = [
+    ['recorridas', 'Recorridas'], ['nh3_prom', 'NH₃ promedio (ppm)'], ['nh3_ult', 'NH₃ último (ppm)'], ['olor_prom', 'Olor promedio (0 a 3)'],
+    ['aplicaciones', 'Aplicaciones'], ['producto', 'Producto (L)'], ['agua', 'Agua agregada (L)'],
+    ['vaciados', 'Vaciados'], ['obstrucciones', 'Con obstrucciones'], ['muestras', 'Muestras'],
+    ['muertos', 'Muertos'], ['problemas', 'Problemas sanitarios'],
+  ];
+  function textoResumen(D, filas) {
+    const e = D.ensayo;
+    const lineas = [`Resumen del ensayo: ${e.nombre}${e.granja ? ' (' + e.granja + ')' : ''}`, `Inicio ${fechaLinda(e.fecha_inicio)} · resumen al ${fechaLinda(hoy())}`, ''];
+    filas.forEach((f) => {
+      lineas.push(f.clase.includes('total') ? f.nombre : `${f.nombre} (${f.clase === 'tratado' ? 'BACTAR-P' : 'testigo'})`);
+      COLS_RESUMEN.forEach(([k, t]) => { const v = f[k]; if (v !== null && v !== '' && v !== 0) lineas.push(`  ${t}: ${typeof v === 'number' ? coma(v) : v}`); });
+      lineas.push('');
+    });
+    return lineas.join('\n').trim();
   }
 
   function mostrarDetalle(D) {
@@ -262,9 +344,17 @@
     const nh3 = (f, gid) => rec.filter((r) => r.fecha === f && r.galpon_id === gid).map((r) => r.datos.nh3_ppm);
     const prom = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null;
     const porTrat = (f, t) => prom(D.galpones.filter((g) => g.tratamiento === t).flatMap((g) => nh3(f, g.id)));
+    const avisos = avisosPendientes(D);
+    const resumen = resumenCierre(D);
+    const cr = (g, k) => { const v = g.cronograma?.[k]; return esc(typeof v === 'number' ? coma(v) : (v ?? '')); };
 
     app.innerHTML = `
       <button class="volver" type="button" id="volver">← Ensayos</button>
+      ${avisos.length ? `<section class="tarjeta avisos-vaciado">
+        <h3>Avisos de vaciado</h3>
+        ${avisos.map(({ g, aviso }) => `<p><b>${esc(g.nombre)}</b>: ${esc(L.resumen('aviso_vaciado', aviso.datos))}. Avisó ${esc(aviso.autor || 'el encargado')} el ${fechaLinda(aviso.fecha)}.</p>`).join('')}
+        <p class="chico">Desaparece cuando el encargado carga "Terminé de vaciar" en ese galpón.</p>
+      </section>` : ''}
       <section class="tarjeta">
         <div class="cab-detalle">
           <div><h2>${esc(e.nombre)}</h2><p class="chico">${esc(e.granja || '')}${e.granja ? ' · ' : ''}${esc(e.producto)} · inicio ${fechaLinda(e.fecha_inicio)} · recorrida cada ${e.dias_seguimiento} días</p></div>
@@ -286,6 +376,16 @@
       <section class="tarjeta">
         <h3>Galpones</h3>
         <div class="botonera">${D.galpones.map((g) => `<span class="etiqueta ${g.tratamiento}">${esc(g.nombre)} · ${g.tratamiento === 'tratado' ? 'BACTAR-P' : 'testigo'}</span>`).join('')}</div>
+        ${D.galpones.some((g) => g.tratamiento === 'tratado') ? `<div class="campo"><span>Cronograma de aplicación</span>
+          <small>Con esto la app del encargado le muestra "Hoy toca: X L + Y L de agua" y un botón "Apliqué esto". Dejá la dosis vacía para sacarlo.</small></div>
+        ${D.galpones.filter((g) => g.tratamiento === 'tratado').map((g) => `<div class="crono" data-crono="${g.id}">
+          <b>${esc(g.nombre)}</b>
+          <label class="campo"><span>BACTAR-P (L)</span><input type="text" inputmode="decimal" data-k="litros_producto" value="${cr(g, 'litros_producto')}"></label>
+          <label class="campo"><span>Agua (L)</span><input type="text" inputmode="decimal" data-k="litros_agua" value="${cr(g, 'litros_agua')}"></label>
+          <label class="campo"><span>Cada (días)</span><input type="text" inputmode="numeric" data-k="cada_dias" value="${cr(g, 'cada_dias')}"></label>
+          <label class="campo"><span>Desde</span><input type="date" data-k="desde" value="${cr(g, 'desde')}"></label>
+          <button class="boton chico secundario" type="button" data-guardar-crono="${g.id}">Guardar</button>
+        </div>`).join('')}` : ''}
         <div class="galpon-fila" style="grid-template-columns:1fr 150px auto">
           <input type="text" id="g-nombre" placeholder="Agregar galpón" maxlength="60">
           <select id="g-trat"><option value="tratado">Con BACTAR-P</option><option value="testigo">Testigo</option></select>
@@ -303,15 +403,25 @@
       </section>
 
       <section class="tarjeta">
+        <div class="cab-detalle"><h3>Resumen del ensayo</h3><button class="boton chico secundario" id="copiar-resumen" type="button">Copiar resumen</button></div>
+        <p class="chico">Se arma solo con lo cargado. Para el cierre: se completa con los registros productivos del ciclo que pida el equipo a la granja.</p>
+        <div class="tabla-scroll"><table>
+          <thead><tr><th>Galpón</th>${COLS_RESUMEN.map(([, t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead>
+          <tbody>${resumen.map((f) => `<tr><td class="${f.clase.split(' ')[0]}-col">${f.clase.includes('total') ? `<b>${esc(f.nombre)}</b>` : esc(f.nombre)}</td>${COLS_RESUMEN.map(([k]) => `<td class="${typeof f[k] === 'number' || f[k] === null ? 'num' : ''}">${f[k] === null || f[k] === '' ? '—' : esc(typeof f[k] === 'number' ? coma(f[k]) : f[k])}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table></div>
+      </section>
+
+      <section class="tarjeta">
         <h3>Todo lo cargado (${D.registros.length})</h3>
         ${D.registros.length ? `<div class="tabla-scroll"><table>
-          <thead><tr><th>Fecha</th><th>Galpón</th><th>Tipo</th><th>Datos</th><th>Fotos</th><th>Cargó</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Galpón</th><th>Tipo</th><th>Datos</th><th>Fotos y audios</th><th>Cargó</th></tr></thead>
           <tbody>${[...D.registros].reverse().map((r) => { const g = gs.get(r.galpon_id); return `<tr>
             <td>${fechaLinda(r.fecha)}</td>
             <td>${g ? `<span class="${g.tratamiento}-col">${esc(g.nombre)}</span>` : '—'}</td>
             <td>${esc(TIPOS[r.tipo] || r.tipo)}</td>
-            <td>${esc(textoDatos(r.datos || {}))}</td>
-            <td><div class="fotos">${(r.datos?.fotos || []).map((p) => `<img data-foto="${esc(p)}" alt="Foto">`).join('')}</div></td>
+            <td>${esc(textoDatos(r.tipo, r.datos || {}))}</td>
+            <td><div class="fotos">${(r.datos?.fotos || []).map((p) => `<img data-foto="${esc(p)}" alt="Foto">`).join('')}</div>
+              ${(r.datos?.audios || []).map((p) => `<button class="boton chico secundario" type="button" data-audio="${esc(p)}">Escuchar audio</button>`).join('')}</td>
             <td>${esc(r.autor || '')}</td></tr>`; }).join('')}</tbody>
         </table></div>` : '<p class="chico">El encargado todavía no cargó nada.</p>'}
       </section>`;
@@ -329,6 +439,23 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
     document.getElementById('editar').onclick = () => editar(D);
+    document.getElementById('copiar-resumen').onclick = async () => {
+      const t = textoResumen(D, resumen);
+      try { await navigator.clipboard.writeText(t); toast('Resumen copiado'); }
+      catch { toast('No se pudo copiar'); }
+    };
+    app.querySelectorAll('[data-guardar-crono]').forEach((b) => {
+      b.onclick = async () => {
+        const fila = app.querySelector(`[data-crono="${b.dataset.guardarCrono}"]`);
+        const cronograma = {};
+        fila.querySelectorAll('input').forEach((i) => { if (i.value.trim()) cronograma[i.dataset.k] = i.value.trim(); });
+        if (cronograma.litros_producto && !cronograma.cada_dias) return toast('Falta cada cuántos días');
+        try {
+          mostrarDetalle(await api('POST', '/api/equipo', { accion: 'cronograma', galpon_id: Number(b.dataset.guardarCrono), cronograma }));
+          toast(cronograma.litros_producto ? 'Cronograma guardado' : 'Cronograma quitado');
+        } catch (er) { toast(er.message); }
+      };
+    });
     document.getElementById('g-agregar').onclick = async () => {
       const nombre = document.getElementById('g-nombre').value.trim();
       if (!nombre) return;

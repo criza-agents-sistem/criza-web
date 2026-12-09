@@ -13,13 +13,19 @@ async function ensayoPorCodigo(codigo) {
 
 async function estado(e) {
   const s = sql();
-  const [galpones, registros] = await Promise.all([
-    s(`SELECT id, nombre, tratamiento FROM ensayos.galpon
+  const [galpones, registros, ultimos] = await Promise.all([
+    s(`SELECT id, nombre, tratamiento, cronograma FROM ensayos.galpon
         WHERE ensayo_id = $1 ORDER BY orden, id`, [e.id]),
     s(`SELECT id, galpon_id, tipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, datos, autor, client_id
          FROM ensayos.registro
         WHERE ensayo_id = $1 AND NOT borrado
         ORDER BY fecha DESC, id DESC LIMIT 40`, [e.id]),
+    // Lo último de cada galpón: estado de la recorrida y fecha de la última aplicación.
+    s(`SELECT DISTINCT ON (galpon_id, tipo) galpon_id, tipo, to_char(fecha, 'YYYY-MM-DD') AS fecha, datos
+         FROM ensayos.registro
+        WHERE ensayo_id = $1 AND NOT borrado AND galpon_id IS NOT NULL
+          AND tipo IN ('recorrida', 'aplicacion', 'vaciado', 'aviso_vaciado')
+        ORDER BY galpon_id, tipo, fecha DESC, id DESC`, [e.id]),
   ]);
   const ult = await s(
     `SELECT to_char(max(fecha), 'YYYY-MM-DD') AS f FROM ensayos.registro
@@ -32,6 +38,7 @@ async function estado(e) {
     },
     galpones,
     registros,
+    ultimos,
     ultima_recorrida: ult[0]?.f || null,
   };
 }
@@ -51,10 +58,12 @@ export default async function handler(req, res) {
       if (!e.activo) return responder(res, 409, { error: 'Este ensayo ya está cerrado.' });
 
       if (cuerpo.borrar !== undefined) {
+        // Solo borra quien cargó: el celular manda el client_id que generó al cargar.
         const filas = await sql()(
           `UPDATE ensayos.registro SET borrado = true
-            WHERE id = $1 AND ensayo_id = $2 RETURNING id`, [Number(cuerpo.borrar), e.id]);
-        if (!filas.length) return responder(res, 404, { error: 'Ese registro no existe.' });
+            WHERE id = $1 AND ensayo_id = $2 AND client_id = $3 RETURNING id`,
+          [Number(cuerpo.borrar), e.id, String(cuerpo.client_id || '')]);
+        if (!filas.length) return responder(res, 403, { error: 'Solo puede borrar quien lo cargó, desde su celular.' });
         return responder(res, 200, { ok: true });
       }
 
@@ -66,8 +75,8 @@ export default async function handler(req, res) {
       catch (err) { return responder(res, 400, { error: `Dato inválido (${err.message}).` }); }
 
       const prefijo = `ensayos/${e.id}/`;
-      if (limpios.some((r) => (r.datos.fotos || []).some((f) => !f.startsWith(prefijo)))) {
-        return responder(res, 400, { error: 'Hay una foto que no es de este ensayo.' });
+      if (limpios.some((r) => [...(r.datos.fotos || []), ...(r.datos.audios || [])].some((f) => !f.startsWith(prefijo)))) {
+        return responder(res, 400, { error: 'Hay un archivo que no es de este ensayo.' });
       }
 
       const galpones = new Set((await sql()(

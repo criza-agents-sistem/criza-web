@@ -49,7 +49,7 @@ export function claveEquipoValida(req) {
 
 // ---- Validación de lo que carga el encargado ----------------------------
 
-export const TIPOS = ['recorrida', 'aplicacion', 'agua', 'vaciado', 'sanidad', 'nota'];
+export const TIPOS = ['recorrida', 'aplicacion', 'agua', 'aviso_vaciado', 'vaciado', 'sanidad', 'muestra', 'nota'];
 
 const num = (min, max) => (v) => {
   if (v === null || v === undefined || v === '') return undefined;
@@ -71,50 +71,76 @@ const opcion = (...valores) => (v) => {
   if (!valores.includes(v)) throw new Error('opción inválida');
   return v;
 };
-// Fotos: rutas dentro del almacenamiento privado, subidas antes por /api/foto.
-export const FOTO_RE = /^ensayos\/(\d+)\/[A-Za-z0-9._-]{1,120}\.jpg$/;
-const fotos = (v) => {
+const varias = (...valores) => (v) => {
   if (v === null || v === undefined) return undefined;
-  if (!Array.isArray(v)) throw new Error('fotos inválidas');
-  const lista = v.filter((x) => typeof x === 'string' && FOTO_RE.test(x)).slice(0, 8);
-  if (lista.length !== Math.min(v.length, 8)) throw new Error('fotos inválidas');
-  return lista.length ? lista : undefined;
+  if (!Array.isArray(v) || v.some((x) => !valores.includes(x))) throw new Error('opción inválida');
+  const l = [...new Set(v)];
+  return l.length ? l : undefined;
+};
+const fecha = (v) => {
+  if (v === null || v === undefined || v === '') return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw new Error('fecha inválida');
+  return v;
 };
 const siNo = (v) => (v === true || v === 'si' ? true : v === false || v === 'no' ? false : undefined);
+
+// Fotos y notas de voz: rutas dentro del almacenamiento privado, subidas antes por /api/archivo.
+export const ARCHIVO_RE = /^ensayos\/(\d+)\/[A-Za-z0-9._-]{1,120}\.(jpg|webm|m4a|ogg)$/;
+const archivos = (ext, max) => (v) => {
+  if (v === null || v === undefined) return undefined;
+  if (!Array.isArray(v)) throw new Error('archivos inválidos');
+  const lista = v.filter((x) => typeof x === 'string' && ARCHIVO_RE.test(x) && ext.test(x)).slice(0, max);
+  if (lista.length !== Math.min(v.length, max)) throw new Error('archivos inválidos');
+  return lista.length ? lista : undefined;
+};
+const COMUNES = {
+  fotos: archivos(/\.jpg$/, 8),
+  audios: archivos(/\.(webm|m4a|ogg)$/, 4),
+  nota: texto(1000),
+};
+
+const TIEMPOS = ['menos_1h', '1_2h', '2_4h', 'mas_4h'];
+const BARRO = ['nada', 'menos_5', '5_15', '15_30', 'mas_30'];
 
 // Campos permitidos por tipo de registro. Lo que no está acá se descarta.
 const CAMPOS = {
   recorrida: {
     nh3_ppm: num(0, 500),
-    olor: entero(1, 3),          // +, ++, +++
+    olor: entero(0, 3),          // 0 sin olor, 1 leve, 2 molesto, 3 fuerte
     costra: opcion('baja', 'media', 'alta'),
     moscas: entero(0, 3),        // 0 = no hay
     larvas: siNo,
-    nota: texto(1000),
   },
   aplicacion: {
     litros_producto: num(0, 10000),
     litros_agua: num(0, 1000000), // agua usada para aplicar, aparte del consumo
-    nota: texto(1000),
+    segun_cronograma: siNo,
   },
   agua: {
     litros: num(0, 10000000),
     lectura_medidor: num(0, 1e12),
-    nota: texto(1000),
+    unidad_medidor: opcion('m3', 'litros'),
+  },
+  aviso_vaciado: {
+    fecha_prevista: fecha,
+    hora: texto(20),
   },
   vaciado: {
     vaciado: opcion('completo', 'parcial'),
-    tiempo_descarga_h: num(0, 1000),
-    tiempo_limpieza_h: num(0, 1000),
+    tiempo_descarga: opcion(...TIEMPOS),
+    tiempo_limpieza: opcion(...TIEMPOS),
+    obstrucciones: siNo,
     floculos: siNo,
-    barro_cm: num(0, 1000),
-    nota: texto(1000),
+    barro: opcion(...BARRO),
   },
   sanidad: {
     muertos: entero(0, 100000),
+    problemas: varias('respiratorio', 'digestivo', 'cojeras', 'otro'),
     tratamientos: texto(1000),
     peso_promedio_kg: num(0, 500),
-    nota: texto(1000),
+  },
+  muestra: {
+    momento: opcion('inicio', 'vaciado', 'final', 'otro'),
   },
   nota: {
     texto: texto(2000),
@@ -125,7 +151,7 @@ export function limpiarRegistro(r) {
   if (!r || typeof r !== 'object') throw new Error('registro vacío');
   if (!TIPOS.includes(r.tipo)) throw new Error('tipo inválido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.fecha || ''))) throw new Error('fecha inválida');
-  const campos = { ...CAMPOS[r.tipo], fotos };
+  const campos = { ...CAMPOS[r.tipo], ...COMUNES };
   const datos = {};
   for (const [clave, validar] of Object.entries(campos)) {
     let v;
@@ -141,4 +167,17 @@ export function limpiarRegistro(r) {
   const client_id = texto(64)(r.client_id) || null;
   const autor = texto(80)(r.autor) || null;
   return { tipo: r.tipo, fecha: r.fecha, galpon_id, datos, client_id, autor };
+}
+
+// Cronograma de aplicación de un galpón tratado (lo carga el equipo).
+export function limpiarCronograma(c) {
+  if (!c || typeof c !== 'object') return null;
+  const out = {
+    litros_producto: num(0, 10000)(c.litros_producto),
+    litros_agua: num(0, 1000000)(c.litros_agua),
+    cada_dias: entero(1, 90)(c.cada_dias),
+    desde: fecha(c.desde),
+  };
+  if (out.litros_producto === undefined || !out.cada_dias) return null;
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
