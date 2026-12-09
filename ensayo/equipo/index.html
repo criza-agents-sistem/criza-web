@@ -227,7 +227,7 @@
   // Columnas del CSV (se abre directo en Excel: separador ; y decimales con coma).
   const COLS = [
     ['fecha', 'Fecha'], ['galpon', 'Galpón'], ['tratamiento', 'Tratamiento'], ['tipo', 'Tipo'],
-    ['nh3_ppm', 'NH3 (ppm)'], ['olor', 'Olor'], ['costra', 'Costra'], ['moscas', 'Moscas'], ['larvas', 'Larvas'],
+    ['nh3_ppm', 'NH3 (ppm)'], ['olor', 'Olor'], ['costra', 'Costra'], ['moscas', 'Moscas'], ['larvas', 'Larvas'], ['cambios', 'Cambios de manejo'],
     ['litros_producto', 'Producto (L)'], ['litros_agua', 'Agua de aplicación (L)'], ['segun_cronograma', 'Según cronograma'],
     ['litros', 'Agua agregada (L)'], ['lectura_medidor', 'Medidor'], ['unidad_medidor', 'Unidad del medidor'],
     ['fecha_prevista', 'Vaciado previsto'], ['hora', 'Hora prevista'],
@@ -242,6 +242,7 @@
     tiempo_descarga: (v) => L.TIEMPOS[v], tiempo_limpieza: (v) => L.TIEMPOS[v], barro: (v) => L.BARRO[v],
     momento: (v) => L.MOMENTO[v], unidad_medidor: (v) => (v === 'm3' ? 'm³' : v),
     problemas: (v) => v.map((x) => L.PROBLEMAS[x] || x).join(', '),
+    cambios: (v) => v.map((x) => L.CAMBIOS[x] || x).join(', '),
   };
   function csv(D) {
     const gs = new Map(D.galpones.map((g) => [g.id, g]));
@@ -293,6 +294,8 @@
       const ap = de(ids, 'aplicacion');
       const vac = de(ids, 'vaciado');
       const san = de(ids, 'sanidad');
+      const cambios = {};
+      rec.forEach((r) => (r.datos?.cambios || []).filter((x) => x !== 'nada').forEach((x) => { cambios[x] = (cambios[x] || 0) + 1; }));
       const probs = {};
       san.forEach((r) => (r.datos?.problemas || []).forEach((x) => { probs[x] = (probs[x] || 0) + 1; }));
       return { nombre, clase,
@@ -305,6 +308,7 @@
         muestras: de(ids, 'muestra').length,
         muertos: suma(num(san, 'muertos')),
         problemas: Object.entries(probs).map(([k, n]) => `${L.PROBLEMAS[k] || k} (${n})`).join(', '),
+        cambios: Object.entries(cambios).map(([k, n]) => `${L.CAMBIOS[k] || k} (${n})`).join(', '),
       };
     };
     const filas = D.galpones.map((g) => fila(g.nombre, [g.id], g.tratamiento));
@@ -319,7 +323,7 @@
     ['recorridas', 'Recorridas'], ['nh3_prom', 'NH₃ promedio (ppm)'], ['nh3_ult', 'NH₃ último (ppm)'], ['olor_prom', 'Olor promedio (0 a 3)'],
     ['aplicaciones', 'Aplicaciones'], ['producto', 'Producto (L)'], ['agua', 'Agua agregada (L)'],
     ['vaciados', 'Vaciados'], ['obstrucciones', 'Con obstrucciones'], ['muestras', 'Muestras'],
-    ['muertos', 'Muertos'], ['problemas', 'Problemas sanitarios'],
+    ['muertos', 'Muertos'], ['problemas', 'Problemas sanitarios'], ['cambios', 'Cambios de manejo'],
   ];
   function textoResumen(D, filas) {
     const e = D.ensayo;

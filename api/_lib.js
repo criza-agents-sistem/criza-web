@@ -110,6 +110,12 @@ const CAMPOS = {
     costra: opcion('baja', 'media', 'alta'),
     moscas: entero(0, 3),        // 0 = no hay
     larvas: siNo,
+    // Cambios de manejo en el galpón desde la última recorrida ('nada' va solo).
+    cambios: (v) => {
+      const l = varias('nada', 'agua', 'alimento', 'lavado', 'medicacion', 'ventilacion', 'animales', 'otro')(v);
+      if (l && l.includes('nada') && l.length > 1) throw new Error('opción inválida');
+      return l;
+    },
   },
   aplicacion: {
     litros_producto: num(0, 10000),

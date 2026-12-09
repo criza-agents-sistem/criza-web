@@ -204,6 +204,24 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .dosis { border: 2px solid var(--verde); border-radius: 14px; padding: 14px; background: var(--ok-fondo); display: flex; flex-direction: column; gap: 10px; }
 .dosis .grande { font-family: "Maven Pro", sans-serif; font-size: 20px; font-weight: 600; color: var(--tinta); }
 
+/* Recorrida: elegir galpón y cabecera del galpón elegido */
+.elegir-galpon { display: flex; flex-direction: column; gap: 10px; }
+.elegir-galpon button {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  min-height: 76px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--borde);
+  background: #fff; cursor: pointer; text-align: left;
+  font-family: "Maven Pro", sans-serif; font-weight: 600; font-size: 19px; color: var(--tinta);
+}
+.elegir-galpon button.tratado { border-left: 8px solid var(--verde); }
+.elegir-galpon button.testigo { border-left: 8px solid var(--suave); }
+.elegir-galpon button small { display: block; font-family: "Inter Tight", sans-serif; font-weight: 500; font-size: 14px; color: var(--suave); }
+.elegir-galpon .marca-hecho { font-size: 15px; color: var(--verde-oscuro); white-space: nowrap; }
+.elegir-galpon button.hecho { background: var(--ok-fondo); }
+.cabeza-galpon { border-radius: 12px; padding: 14px 16px; background: var(--verde); color: #fff; display: flex; flex-direction: column; gap: 2px; }
+.cabeza-galpon.testigo { background: #5F7268; }
+.cabeza-galpon h2 { color: #fff; font-size: 22px; }
+.cabeza-galpon p { color: #E8F3ED; font-size: 15px; }
+
 @media (min-width: 560px) {
   .acciones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

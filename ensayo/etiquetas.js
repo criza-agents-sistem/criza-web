@@ -15,6 +15,10 @@ window.ENSAYO_ETIQUETAS = (() => {
   const TIEMPOS = { menos_1h: 'Menos de 1 h', '1_2h': '1 a 2 h', '2_4h': '2 a 4 h', mas_4h: 'Más de 4 h' };
   const BARRO = { nada: 'Nada', menos_5: 'Menos de 5 cm', '5_15': '5 a 15 cm', '15_30': '15 a 30 cm', mas_30: 'Más de 30 cm' };
   const PROBLEMAS = { respiratorio: 'Respiratorio', digestivo: 'Digestivo', cojeras: 'Cojeras', otro: 'Otro' };
+  const CAMBIOS = {
+    nada: 'Nada cambió', agua: 'Agua o bebederos', alimento: 'Alimento o ración', lavado: 'Lavado o desinfectante',
+    medicacion: 'Medicación', ventilacion: 'Ventilación', animales: 'Cantidad de animales', otro: 'Otro',
+  };
   const MOMENTO = { inicio: 'Inicio del ensayo', vaciado: 'Antes de un vaciado', final: 'Final del ensayo', otro: 'Otro momento' };
 
   const coma = (n) => (n === undefined || n === null ? '' : String(n).replace('.', ','));
@@ -30,6 +34,7 @@ window.ENSAYO_ETIQUETAS = (() => {
     if (d.costra) p.push(`costra ${d.costra}`);
     if (d.moscas !== undefined) p.push(d.moscas ? `moscas ${MOSCAS[d.moscas]}` : 'sin moscas');
     if (d.larvas !== undefined) p.push(d.larvas ? 'con larvas' : 'sin larvas');
+    if (d.cambios) p.push(d.cambios.includes('nada') ? 'sin cambios de manejo' : 'cambió: ' + d.cambios.map((x) => min(CAMBIOS[x])).join(', '));
     if (d.litros_producto !== undefined) p.push(`${coma(d.litros_producto)} L de producto`);
     if (d.litros_agua !== undefined) p.push(`${coma(d.litros_agua)} L de agua para aplicar`);
     if (d.segun_cronograma) p.push('según cronograma');
@@ -53,5 +58,5 @@ window.ENSAYO_ETIQUETAS = (() => {
     return p.join(' · ');
   }
 
-  return { TIPOS, OLOR, MOSCAS, TIEMPOS, BARRO, PROBLEMAS, MOMENTO, coma, fechaLinda, resumen };
+  return { TIPOS, OLOR, MOSCAS, TIEMPOS, BARRO, PROBLEMAS, MOMENTO, CAMBIOS, coma, fechaLinda, resumen };
 })();

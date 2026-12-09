@@ -445,7 +445,12 @@
       g.querySelectorAll('button').forEach((b) => {
         b.onclick = () => {
           const ya = b.getAttribute('aria-pressed') === 'true';
-          if (modo === 'multi') b.setAttribute('aria-pressed', String(!ya));
+          if (modo === 'multi') {
+            b.setAttribute('aria-pressed', String(!ya));
+            // "Nada cambió" no se combina con otras opciones.
+            if (!ya && b.dataset.v === 'nada') g.querySelectorAll('button').forEach((x) => { if (x !== b) x.setAttribute('aria-pressed', 'false'); });
+            if (!ya && b.dataset.v !== 'nada') g.querySelector('[data-v="nada"]')?.setAttribute('aria-pressed', 'false');
+          }
           else {
             if (ya && modo === 'fijo') return;
             g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
@@ -691,7 +696,7 @@
     ];
     const fotos = [], audios = [];
     app.innerHTML = `<section class="tarjeta">
-      ${cabeceraForm('aplicacion', 'Según el cronograma que les pasamos, respetando dosis y fechas.')}
+      ${cabeceraForm('aplicacion', 'Según el cronograma que les pasamos, respetando dosis y fechas. Repartí la dosis en varios puntos de la fosa.')}
       <div class="campo"><span>Galpón</span>${ctrlOpciones('galpon', gs.map((g) => [g.id, g.nombre]), gs.length === 1 ? gs[0].id : '', 'fijo')}</div>
       <div id="dinamico" class="campo"></div>
       <div id="manual" class="campo" style="gap:14px">
@@ -756,53 +761,88 @@
     };
   }
 
-  function formRecorrida() {
-    const fotos = {}, audios = {};
-    E.galpones.forEach((g) => { fotos[g.id] = []; audios[g.id] = []; });
+  // Recorrida en dos pasos: primero fecha y galpón, después los datos de ese galpón solo.
+  function recorridaHecha(gid, fecha) {
+    const pend = cola().flatMap((it) => it.registros);
+    return [...pend, ...(E.registros || []), ...(E.ultimos || [])]
+      .some((r) => r.tipo === 'recorrida' && r.galpon_id === gid && r.fecha === fecha);
+  }
+
+  function formRecorrida(fechaElegida) {
+    vista = 'form';
+    window.scrollTo(0, 0);
+    const pintar = (fecha) => {
+      const hechos = E.galpones.filter((g) => recorridaHecha(g.id, fecha));
+      const faltan = E.galpones.filter((g) => !recorridaHecha(g.id, fecha));
+      app.innerHTML = `<section class="tarjeta">
+        <button class="volver" type="button" id="volver">← Volver</button>
+        <h2>Recorrida</h2>
+        <p class="chico">Cada ${E.ensayo.dias_seguimiento || 15} días y cuando veas necesario registrar algo. Elegí el galpón que vas a cargar.</p>
+        <label class="campo"><span>Fecha</span><input type="date" id="fecha" value="${fecha}" max="${hoy()}"></label>
+        <div class="elegir-galpon">
+          ${E.galpones.map((g) => {
+            const hecho = hechos.includes(g);
+            return `<button type="button" class="${g.tratamiento}${hecho ? ' hecho' : ''}" data-g="${g.id}">
+              <span>${esc(g.nombre)}<small>${g.tratamiento === 'tratado' ? 'Con BACTAR-P' : 'Testigo'}</small></span>
+              <span class="marca-hecho">${hecho ? '✓ Cargado' : 'Cargar →'}</span></button>`;
+          }).join('')}
+        </div>
+        ${hechos.length && faltan.length ? `<p class="aviso">Falta: ${esc(faltan.map((g) => g.nombre).join(', '))}</p>` : ''}
+        ${!faltan.length ? `<p class="aviso ok">Recorrida completa ✓ Están cargados todos los galpones de este día.</p>
+          <button class="boton" type="button" id="terminar">Volver al inicio</button>` : ''}
+      </section>`;
+      document.getElementById('volver').onclick = irInicio;
+      document.getElementById('fecha').onchange = (e) => pintar(e.target.value || hoy());
+      const t = document.getElementById('terminar'); if (t) t.onclick = irInicio;
+      app.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => formRecorridaGalpon(galpon(Number(b.dataset.g)), document.getElementById('fecha').value || hoy()); });
+    };
+    pintar(fechaElegida || hoy());
+  }
+
+  function formRecorridaGalpon(g, fecha) {
+    vista = 'form';
+    window.scrollTo(0, 0);
+    const fotos = [], audios = [];
     app.innerHTML = `<section class="tarjeta">
-      ${cabeceraForm('recorrida', `Cada ${E.ensayo.dias_seguimiento || 15} días y cuando veas necesario registrar algo. Completá lo que puedas, no hace falta todo.`)}
-      ${E.galpones.map((g) => `
-        <div class="galpon-bloque" data-g="${g.id}">
-          <header><h3>${esc(g.nombre)}</h3>${etiquetaGalpon(g)}</header>
-          ${ctrlNumero('nh3-' + g.id, 'Amoníaco en el aire', 'ppm', 'El número que marca el medidor, a la altura de los animales.', true)}
-          <div class="campo"><span>Olor</span>${ctrlOpciones('olor-' + g.id, L.OLOR.map((t, i) => [i, t]), '')}</div>
-          <div class="campo"><span>Costra en la fosa</span>${ctrlOpciones('costra-' + g.id, [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']], '')}</div>
-          <div class="campo"><span>Moscas</span>${ctrlOpciones('moscas-' + g.id, L.MOSCAS.map((t, i) => [i, t]), '')}</div>
-          <div class="campo"><span>¿Hay larvas?</span>${ctrlOpciones('larvas-' + g.id, [['si', 'Sí'], ['no', 'No']], '')}</div>
-          ${ctrlVoz('voz-' + g.id)}
-          <label class="campo"><span>Comentario</span><input type="text" id="nota-${g.id}" maxlength="1000" placeholder="Opcional"></label>
-          ${ctrlFotos('fotos-' + g.id)}
-        </div>`).join('')}
+      <button class="volver" type="button" id="volver">← Elegir otro galpón</button>
+      <div class="cabeza-galpon ${g.tratamiento}">
+        <h2>${esc(g.nombre)}</h2>
+        <p>${g.tratamiento === 'tratado' ? 'Con BACTAR-P' : 'Testigo'} · recorrida del ${esc(fechaLinda(fecha))}</p>
+      </div>
+      ${recorridaHecha(g.id, fecha) ? '<p class="aviso">Este galpón ya tiene una recorrida cargada en esta fecha. Si guardás, se suma otra.</p>' : ''}
+      ${ctrlNumero('nh3', 'Amoníaco en el aire', 'ppm', 'El número que marca el medidor, a la altura de los animales.', true)}
+      <div class="campo"><span>Olor</span>${ctrlOpciones('olor', L.OLOR.map((t, i) => [i, t]), '')}</div>
+      <div class="campo"><span>Costra en la fosa</span>${ctrlOpciones('costra', [['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']], '')}</div>
+      <div class="campo"><span>Moscas</span>${ctrlOpciones('moscas', L.MOSCAS.map((t, i) => [i, t]), '')}</div>
+      <div class="campo"><span>¿Hay larvas?</span>${ctrlOpciones('larvas', [['si', 'Sí'], ['no', 'No']], '')}</div>
+      <div class="campo"><span>¿Cambió algo en el manejo de este galpón desde la última recorrida?</span><small>Podés marcar más de uno.</small>${ctrlOpciones('cambios', Object.entries(L.CAMBIOS), '', 'multi')}</div>
+      ${ctrlVoz('voz-r')}
+      <label class="campo"><span>Comentario</span><input type="text" id="nota" maxlength="1000" placeholder="Opcional"></label>
+      ${ctrlFotos('fotos-r')}
       <div class="aviso error" id="error" hidden></div>
-      <button class="boton" type="button" id="guardar">Guardar recorrida</button>
+      <button class="boton" type="button" id="guardar">Guardar ${esc(g.nombre)}</button>
     </section>`;
 
     activarOpciones(app);
-    E.galpones.forEach((g) => { activarFotos('fotos-' + g.id, fotos[g.id]); activarVoz('voz-' + g.id, audios[g.id]); });
-    document.getElementById('volver').onclick = alVolver;
+    activarFotos('fotos-r', fotos);
+    activarVoz('voz-r', audios);
+    document.getElementById('volver').onclick = () => { cortarGrabacion(); formRecorrida(fecha); };
     document.getElementById('guardar').onclick = async () => {
       if (!bloquear()) return;
       await cortarGrabacion();
-      const fecha = document.getElementById('fecha').value || hoy();
-      const registros = []; const adjuntos = {};
-      for (const g of E.galpones) {
-        const datos = {};
-        const el = document.getElementById('nh3-' + g.id);
-        const nh3 = leerNumero(el);
-        if (Number.isNaN(nh3)) return mostrarError(`Revisá el amoníaco de ${g.nombre}: tiene que ser un número.`, el);
-        if (nh3 !== undefined) datos.nh3_ppm = nh3;
-        const olor = valorOpciones(app, 'olor-' + g.id); if (olor !== undefined) datos.olor = Number(olor);
-        const costra = valorOpciones(app, 'costra-' + g.id); if (costra) datos.costra = costra;
-        const moscas = valorOpciones(app, 'moscas-' + g.id); if (moscas !== undefined) datos.moscas = Number(moscas);
-        const larvas = valorOpciones(app, 'larvas-' + g.id); if (larvas) datos.larvas = larvas;
-        const nota = document.getElementById('nota-' + g.id).value.trim(); if (nota) datos.nota = nota;
-        if (Object.keys(datos).length || fotos[g.id].length || audios[g.id].length) {
-          if (fotos[g.id].length || audios[g.id].length) adjuntos[registros.length] = { fotos: fotos[g.id], audios: audios[g.id] };
-          registros.push({ tipo: 'recorrida', fecha, galpon_id: g.id, datos });
-        }
-      }
-      if (!registros.length) return mostrarError('No hay nada para guardar.');
-      encolar(registros, adjuntos);
+      const datos = {};
+      const el = document.getElementById('nh3');
+      const nh3 = leerNumero(el);
+      if (Number.isNaN(nh3)) return mostrarError('Revisá el amoníaco: tiene que ser un número.', el);
+      if (nh3 !== undefined) datos.nh3_ppm = nh3;
+      const olor = valorOpciones(app, 'olor'); if (olor !== undefined) datos.olor = Number(olor);
+      const costra = valorOpciones(app, 'costra'); if (costra) datos.costra = costra;
+      const moscas = valorOpciones(app, 'moscas'); if (moscas !== undefined) datos.moscas = Number(moscas);
+      const larvas = valorOpciones(app, 'larvas'); if (larvas) datos.larvas = larvas;
+      const cambios = valoresMulti(app, 'cambios'); if (cambios.length) datos.cambios = cambios;
+      const nota = document.getElementById('nota').value.trim(); if (nota) datos.nota = nota;
+      if (!Object.keys(datos).length && !fotos.length && !audios.length) return mostrarError('No hay nada para guardar.');
+      encolar([{ tipo: 'recorrida', fecha, galpon_id: g.id, datos }], adjuntosDe(fotos, audios), () => formRecorrida(fecha));
     };
   }
 
