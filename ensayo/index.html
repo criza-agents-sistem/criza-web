@@ -140,12 +140,19 @@
     clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3500);
   }
 
-  async function api(metodo, url, cuerpo) {
-    const r = await fetch(url, {
-      method: metodo,
-      headers: cuerpo ? { 'Content-Type': 'application/json' } : {},
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-    });
+  async function api(metodo, url, cuerpo, esperaMs) {
+    // Con señal débil, cortar a tiempo para usar lo guardado en el celular.
+    const ctl = esperaMs && window.AbortController ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), esperaMs) : null;
+    let r;
+    try {
+      r = await fetch(url, {
+        method: metodo,
+        headers: cuerpo ? { 'Content-Type': 'application/json' } : {},
+        body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+        signal: ctl ? ctl.signal : undefined,
+      });
+    } finally { if (t) clearTimeout(t); }
     let j = {}; try { j = await r.json(); } catch {}
     if (!r.ok) { const e = new Error(j.error || 'Error ' + r.status); e.status = r.status; throw e; }
     return j;
@@ -849,13 +856,15 @@
   // ---------- Arranque ----------
   async function iniciar() {
     pintarSenal();
+    // Guarda la página en el celular para que abra aunque no haya señal.
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/ensayo/sw.js', { scope: '/ensayo/' }).catch(() => {});
     if (!/^[a-z0-9]{8,32}$/.test(CODIGO)) {
       app.innerHTML = '<div class="aviso error">Este link no es válido. Pedile al equipo de CRIZA el link del ensayo.</div>';
       document.getElementById('titulo').textContent = 'Seguimiento del ensayo';
       return;
     }
     try {
-      E = await api('GET', '/api/ensayo?c=' + encodeURIComponent(CODIGO));
+      E = await api('GET', '/api/ensayo?c=' + encodeURIComponent(CODIGO), null, 8000);
       guardar(CLAVE_CACHE, E);
     } catch (err) {
       E = leer(CLAVE_CACHE, null);
@@ -865,6 +874,7 @@
         return;
       }
       toast('Sin señal: mostrando lo último guardado');
+      if (!E.ultimos) E.ultimos = [];
     }
     E.ultimos = E.ultimos || [];
     document.getElementById('titulo').textContent = E.ensayo.nombre;
